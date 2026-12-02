@@ -1,0 +1,29 @@
+stateDiagram-v2
+    [*] --> WAITING_FOR_PLAYERS : Anfitrión crea sala (código 6 chars)
+
+    state WAITING_FOR_PLAYERS {
+        [*] --> LobbyAbierto
+        LobbyAbierto --> LobbyAbierto : Jugador se une (máx 4) / sale
+        LobbyAbierto --> LobbyAbierto : Anfitrión cambia temática o tiempo (3-5s)
+    }
+
+    WAITING_FOR_PLAYERS --> COUNTDOWN : Anfitrión inicia partida (jugadores >= 2)
+    WAITING_FOR_PLAYERS --> CLOSED : Todos los jugadores salen
+
+    COUNTDOWN --> PLAYING : Fin de cuenta regresiva (3s)\n[Genera tableros 4x4 e inicia Scheduler]
+    COUNTDOWN --> WAITING_FOR_PLAYERS : Jugadores caen por debajo de 2
+
+    state PLAYING {
+        [*] --> CantandoCartas
+        CantandoCartas --> CantandoCartas : Tick Scheduler (3-5s) -> Broadcast nueva carta
+        CantandoCartas --> CantandoCartas : Jugador marca celda válida (sin 4 en línea aún)
+    }
+
+    PLAYING --> FINISHED : Jugador completa 4 en línea\n[Cancela Scheduler]
+    PLAYING --> FINISHED : Se cantaron las 54 cartas (Empate)\n[Cancela Scheduler]
+    PLAYING --> FINISHED : Queda menos de 1 jugador conectado\n[Cancela Scheduler]
+
+    FINISHED --> WAITING_FOR_PLAYERS : Anfitrión solicita revancha (Reset)
+    FINISHED --> CLOSED : Timeout de inactividad o todos salen
+
+    CLOSED --> [*] : Libera memoria en RoomRepository

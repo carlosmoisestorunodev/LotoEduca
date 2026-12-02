@@ -1,0 +1,27 @@
+C4Container
+    title Diagrama de Contenedores - Lotería Educativa Multijugador
+
+    Person(host, "Anfitrión", "Crea sala, elige temática, configura tiempo (3-5s) e inicia la partida.")
+    Person(player, "Jugador (2-4)", "Se une con código de sala y marca su tablero 4x4 en tiempo real.")
+
+    System_Boundary(client_boundary, "Cliente Móvil (Android)") {
+        Container(libgdx_app, "App Android (libGDX)", "Java / Gradle / Scene2D", "Renderiza Lobby y tablero 4x4 en hilo OpenGL. Recibe eventos vía STOMP y actualiza UI con Gdx.app.postRunnable().")
+    }
+
+    System_Boundary(backend_boundary, "Backend Server-Authoritative") {
+        Container(ws_gateway, "WebSocket Gateway", "Spring Boot / STOMP", "Gestiona sesiones, suscripciones a /topic/room/{code} y errores privados en /user/queue/errors.")
+        Container(game_engine, "Motor de Juego (Core)", "Java 21 / Hexagonal", "Valida jugadas, detecta 4 en línea con bloqueo por sala (ReentrantLock) y genera tableros 4x4.")
+        Container(dealer_scheduler, "Dealer Scheduler", "TaskScheduler / ScheduledExecutor", "Canta una carta del mazo barajado cada 3-5s de forma no bloqueante por cada sala activa.")
+        ContainerDb(room_store, "Room Repository", "In-Memory (ConcurrentHashMap)", "Almacena estado activo de salas, jugadores, mazo y cartas cantadas. Preparado para migrar a Redis.")
+        ContainerDb(deck_files, "Datasets Educativos", "JSON Files (54 cartas)", "Mazos data-driven: Matemáticas, Química e Inglés.")
+    }
+
+    Rel(host, libgdx_app, "Interactúa", "Touch UI")
+    Rel(player, libgdx_app, "Interactúa", "Touch UI")
+
+    Rel(libgdx_app, ws_gateway, "Envía jugadas y recibe eventos", "WSS / STOMP (JSON)")
+    Rel(ws_gateway, game_engine, "Invoca casos de uso", "Java Interface")
+    Rel(game_engine, room_store, "Lee y actualiza estado", "Thread-safe Port")
+    Rel(game_engine, deck_files, "Carga mazos al iniciar", "JSON Loader")
+    Rel(dealer_scheduler, game_engine, "Solicita siguiente carta", "Timer Tick (3-5s)")
+    Rel(game_engine, ws_gateway, "Publica eventos de sala", "EventPublisher Port")

@@ -1,0 +1,39 @@
+sequenceDiagram
+    autonumber
+    participant S as DealerScheduler (Backend)
+    participant E as GameEngine (Backend)
+    participant WS as STOMP Broker
+    participant P1 as Jugador 1 (libGDX)
+    participant P2 as Jugador 2 (libGDX)
+
+    Note over S,E: Ciclo automático cada 3-5 segundos
+    S->>E: tick(roomCode)
+    E->>E: lock.lock() — Extrae siguiente carta del mazo
+    E->>E: Agrega carta a calledCards[] y lock.unlock()
+    E->>WS: Broadcast CARD_CALLED {cardId, question, timeLimitMs}
+    WS-->>P1: /topic/room/{code} (CARD_CALLED)
+    WS-->>P2: /topic/room/{code} (CARD_CALLED)
+
+    Note over P1: Hilo Red -> Gdx.app.postRunnable()
+    P1->>P1: Actualiza Banner de pregunta y reinicia barra de tiempo
+
+    Note over P2: Jugador 2 toca una celda incorrecta
+    P2->>WS: /app/room/{code}/mark {cellIndex: 5}
+    WS->>E: markCell(roomCode, P2, cellIndex: 5)
+    E->>E: lock.lock() — Valida si respuesta[5] está en calledCards[]
+    E-->>WS: Error privado (INVALID_MOVE) — lock.unlock()
+    WS-->>P2: /user/queue/errors {code: "CARD_NOT_CALLED"}
+    P2->>P2: postRunnable() -> Animación shake rojo en celda 5
+
+    Note over P1: Jugador 1 toca la celda correcta y completa 4 en línea
+    P1->>WS: /app/room/{code}/mark {cellIndex: 12}
+    WS->>E: markCell(roomCode, P1, cellIndex: 12)
+    E->>E: lock.lock() — Valida carta y marca celda 12
+    E->>E: WinConditionValidator.check4InARow(boardP1) == TRUE
+    E->>S: cancelScheduler(roomCode)
+    E->>E: Cambia estado a FINISHED y lock.unlock()
+    E->>WS: Broadcast GAME_OVER {winnerId: P1, winningLine: [0,4,8,12]}
+    WS-->>P1: /topic/room/{code} (GAME_OVER)
+    WS-->>P2: /topic/room/{code} (GAME_OVER)
+    P1->>P1: postRunnable() -> Resalta línea ganadora y abre ResultScreen
+    P2->>P2: postRunnable() -> Muestra ganador y abre ResultScreen

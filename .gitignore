@@ -1,0 +1,38 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java / Kotlin
+*.class
+*.log
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# Android / libGDX
+local.properties
+*.apk
+*.ap_
+*.aab
+*.dex
+.cxx/
+captures/
+
+# IDEs (IntelliJ / Android Studio / VS Code)
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+out/
+
+# Sistema Operativo
+.DS_Store
+Thumbs.db
+
+# Variables de entorno y secretos
+.env
+*.jks
+*.keystore
