@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loteria-educativa.dev/schemas/deck.schema.json",
+  "title": "Educational Loteria Deck",
+  "description": "Esquema estricto para mazos data-driven de exactamente 54 cartas educativas.",
+  "type": "object",
+  "required": ["deckId", "title", "category", "language", "cards"],
+  "additionalProperties": false,
+  "properties": {
+    "deckId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Identificador único en kebab-case (ej. math-multiplication)."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 60
+    },
+    "category": {
+      "type": "string",
+      "enum": ["MATHEMATICS", "CHEMISTRY", "ENGLISH", "CUSTOM"]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["es", "en"]
+    },
+    "cards": {
+      "type": "array",
+      "minItems": 54,
+      "maxItems": 54,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "answer"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 54
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Texto que canta el servidor (ej. '7 × 8', 'Au', 'To go (Past)')."
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Texto que aparece en la celda 4x4 del jugador (ej. '56', 'Oro', 'Went')."
+          }
+        }
+      }
+    }
+  }
+}
