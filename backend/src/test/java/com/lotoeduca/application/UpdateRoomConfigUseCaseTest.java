@@ -9,6 +9,7 @@ import com.lotoeduca.domain.exception.RoomDomainException;
 import com.lotoeduca.domain.model.GameRoom;
 import com.lotoeduca.domain.model.Player;
 import com.lotoeduca.domain.model.RoomErrorCode;
+import com.lotoeduca.domain.port.DeckProvider;
 import com.lotoeduca.domain.port.EventPublisher;
 import com.lotoeduca.domain.port.RoomRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,11 +39,14 @@ class UpdateRoomConfigUseCaseTest {
     @Mock
     private EventPublisher eventPublisher;
 
+    @Mock
+    private DeckProvider deckProvider;
+
     private UpdateRoomConfigUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new UpdateRoomConfigUseCase(roomRepository, eventPublisher);
+        useCase = new UpdateRoomConfigUseCase(roomRepository, eventPublisher, deckProvider);
     }
 
     @Test
@@ -50,6 +54,7 @@ class UpdateRoomConfigUseCaseTest {
         GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
                 new Player("p-1", "sess-host", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
+        when(deckProvider.existsById("chemistry-elements")).thenReturn(true);
 
         WsEvent<RoomStatePayload> event = useCase.execute(
                 ROOM_CODE,
@@ -87,6 +92,7 @@ class UpdateRoomConfigUseCaseTest {
         GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
                 new Player("p-1", "sess-host", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
+        when(deckProvider.existsById("english-verbs")).thenReturn(true);
 
         RoomDomainException ex = assertThrows(
                 RoomDomainException.class,
@@ -94,6 +100,23 @@ class UpdateRoomConfigUseCaseTest {
         );
 
         assertEquals(RoomErrorCode.INVALID_INTERVAL, ex.getErrorCode());
+        verify(roomRepository, never()).save(any());
+        verify(eventPublisher, never()).publishToRoom(any(), any());
+    }
+
+    @Test
+    void shouldThrowDeckNotFoundWhenHostSelectsUnknownDeck() {
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+                new Player("p-1", "sess-host", "Carlos", true));
+        when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
+        when(deckProvider.existsById("non-existent-deck")).thenReturn(false);
+
+        RoomDomainException ex = assertThrows(
+                RoomDomainException.class,
+                () -> useCase.execute(ROOM_CODE, "sess-host", new UpdateConfigRequest("non-existent-deck", 4))
+        );
+
+        assertEquals(RoomErrorCode.DECK_NOT_FOUND, ex.getErrorCode());
         verify(roomRepository, never()).save(any());
         verify(eventPublisher, never()).publishToRoom(any(), any());
     }

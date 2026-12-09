@@ -10,6 +10,7 @@ import com.lotoeduca.domain.model.GameRoom;
 import com.lotoeduca.domain.model.RoomCodeGenerator;
 import com.lotoeduca.domain.model.RoomErrorCode;
 import com.lotoeduca.domain.model.RoomStatus;
+import com.lotoeduca.domain.port.DeckProvider;
 import com.lotoeduca.domain.port.EventPublisher;
 import com.lotoeduca.domain.port.RoomRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,15 +42,19 @@ class CreateRoomUseCaseTest {
     @Mock
     private RoomCodeGenerator codeGenerator;
 
+    @Mock
+    private DeckProvider deckProvider;
+
     private CreateRoomUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new CreateRoomUseCase(roomRepository, eventPublisher, codeGenerator);
+        useCase = new CreateRoomUseCase(roomRepository, eventPublisher, codeGenerator, deckProvider);
     }
 
     @Test
     void shouldGenerateUniqueSixCharCodeRetryingOnCollisionAndPublishRoomState() {
+        when(deckProvider.existsById("math-multiplication")).thenReturn(true);
         when(codeGenerator.generate()).thenReturn("A7K9M2", "B8P4Q3");
         when(roomRepository.existsByCode("A7K9M2")).thenReturn(true);
         when(roomRepository.existsByCode("B8P4Q3")).thenReturn(false);
@@ -76,6 +81,7 @@ class CreateRoomUseCaseTest {
 
     @Test
     void shouldRejectInvalidIntervalWhenCreatingRoom() {
+        when(deckProvider.existsById("math-multiplication")).thenReturn(true);
         when(codeGenerator.generate()).thenReturn("C5R7T9");
         when(roomRepository.existsByCode("C5R7T9")).thenReturn(false);
 
@@ -87,6 +93,22 @@ class CreateRoomUseCaseTest {
         );
 
         assertEquals(RoomErrorCode.INVALID_INTERVAL, ex.getErrorCode());
+        verify(roomRepository, never()).save(any());
+        verify(eventPublisher, never()).publishToRoom(any(), any());
+    }
+
+    @Test
+    void shouldRejectNonExistentDeckWhenCreatingRoom() {
+        when(deckProvider.existsById("unknown-deck")).thenReturn(false);
+
+        CreateRoomRequest request = new CreateRoomRequest("Carlos", "unknown-deck", 4);
+
+        RoomDomainException ex = assertThrows(
+                RoomDomainException.class,
+                () -> useCase.execute("sess-host", request)
+        );
+
+        assertEquals(RoomErrorCode.DECK_NOT_FOUND, ex.getErrorCode());
         verify(roomRepository, never()).save(any());
         verify(eventPublisher, never()).publishToRoom(any(), any());
     }

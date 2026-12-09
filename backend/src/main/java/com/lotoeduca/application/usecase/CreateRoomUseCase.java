@@ -9,6 +9,7 @@ import com.lotoeduca.domain.model.GameRoom;
 import com.lotoeduca.domain.model.Player;
 import com.lotoeduca.domain.model.RoomCodeGenerator;
 import com.lotoeduca.domain.model.RoomErrorCode;
+import com.lotoeduca.domain.port.DeckProvider;
 import com.lotoeduca.domain.port.EventPublisher;
 import com.lotoeduca.domain.port.RoomRepository;
 
@@ -22,15 +23,18 @@ public class CreateRoomUseCase {
     private final RoomRepository roomRepository;
     private final EventPublisher eventPublisher;
     private final RoomCodeGenerator codeGenerator;
+    private final DeckProvider deckProvider;
 
     public CreateRoomUseCase(
             RoomRepository roomRepository,
             EventPublisher eventPublisher,
-            RoomCodeGenerator codeGenerator
+            RoomCodeGenerator codeGenerator,
+            DeckProvider deckProvider
     ) {
         this.roomRepository = Objects.requireNonNull(roomRepository, "roomRepository must not be null");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher must not be null");
         this.codeGenerator = Objects.requireNonNull(codeGenerator, "codeGenerator must not be null");
+        this.deckProvider = Objects.requireNonNull(deckProvider, "deckProvider must not be null");
     }
 
     public WsEvent<RoomStatePayload> execute(String sessionId, CreateRoomRequest request) {
@@ -39,6 +43,7 @@ public class CreateRoomUseCase {
             throw new IllegalArgumentException("sessionId must not be blank");
         }
 
+        String deckId = validateAndNormalizeDeckId(request.deckId());
         String roomCode = generateUniqueCode();
         Player host = new Player(
                 UUID.randomUUID().toString(),
@@ -49,7 +54,7 @@ public class CreateRoomUseCase {
 
         GameRoom room = new GameRoom(
                 roomCode,
-                request.deckId(),
+                deckId,
                 request.intervalSeconds(),
                 host
         );
@@ -62,6 +67,20 @@ public class CreateRoomUseCase {
         );
         eventPublisher.publishToRoom(room.getRoomCode(), event);
         return event;
+    }
+
+    private String validateAndNormalizeDeckId(String deckId) {
+        if (deckId == null || deckId.isBlank()) {
+            throw new RoomDomainException(RoomErrorCode.INVALID_DECK_ID, "El deckId es obligatorio.");
+        }
+        String normalizedDeckId = deckId.trim();
+        if (!deckProvider.existsById(normalizedDeckId)) {
+            throw new RoomDomainException(
+                    RoomErrorCode.DECK_NOT_FOUND,
+                    "La temática '" + normalizedDeckId + "' no existe."
+            );
+        }
+        return normalizedDeckId;
     }
 
     private String generateUniqueCode() {

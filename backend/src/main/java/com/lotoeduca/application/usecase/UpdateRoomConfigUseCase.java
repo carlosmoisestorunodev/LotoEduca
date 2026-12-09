@@ -7,6 +7,7 @@ import com.lotoeduca.application.dto.WsEventType;
 import com.lotoeduca.domain.exception.RoomDomainException;
 import com.lotoeduca.domain.model.GameRoom;
 import com.lotoeduca.domain.model.RoomErrorCode;
+import com.lotoeduca.domain.port.DeckProvider;
 import com.lotoeduca.domain.port.EventPublisher;
 import com.lotoeduca.domain.port.RoomRepository;
 
@@ -17,10 +18,16 @@ public class UpdateRoomConfigUseCase {
 
     private final RoomRepository roomRepository;
     private final EventPublisher eventPublisher;
+    private final DeckProvider deckProvider;
 
-    public UpdateRoomConfigUseCase(RoomRepository roomRepository, EventPublisher eventPublisher) {
+    public UpdateRoomConfigUseCase(
+            RoomRepository roomRepository,
+            EventPublisher eventPublisher,
+            DeckProvider deckProvider
+    ) {
         this.roomRepository = Objects.requireNonNull(roomRepository, "roomRepository must not be null");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher must not be null");
+        this.deckProvider = Objects.requireNonNull(deckProvider, "deckProvider must not be null");
     }
 
     public WsEvent<RoomStatePayload> execute(String roomCode, String sessionId, UpdateConfigRequest request) {
@@ -37,7 +44,14 @@ public class UpdateRoomConfigUseCase {
                 ));
 
         RoomStatePayload payload = room.withLock(() -> {
-            room.updateConfig(sessionId, request.deckId(), request.intervalSeconds());
+            if (!room.isHost(sessionId)) {
+                throw new RoomDomainException(
+                        RoomErrorCode.NOT_HOST,
+                        "Solo el anfitrión puede modificar la configuración de la sala."
+                );
+            }
+            String validatedDeckId = validateDeckIfPresent(request.deckId());
+            room.updateConfig(sessionId, validatedDeckId, request.intervalSeconds());
             return RoomStatePayload.from(room);
         });
 
@@ -46,6 +60,23 @@ public class UpdateRoomConfigUseCase {
         WsEvent<RoomStatePayload> event = WsEvent.of(WsEventType.ROOM_STATE_UPDATED, payload);
         eventPublisher.publishToRoom(room.getRoomCode(), event);
         return event;
+    }
+
+    private String validateDeckIfPresent(String deckId) {
+        if (deckId == null) {
+            return null;
+        }
+        if (deckId.isBlank()) {
+            throw new RoomDomainException(RoomErrorCode.INVALID_DECK_ID, "El deckId es obligatorio.");
+        }
+        String normalizedDeckId = deckId.trim();
+        if (!deckProvider.existsById(normalizedDeckId)) {
+            throw new RoomDomainException(
+                    RoomErrorCode.DECK_NOT_FOUND,
+                    "La temática '" + normalizedDeckId + "' no existe."
+            );
+        }
+        return normalizedDeckId;
     }
 
     private static String normalizeCode(String roomCode) {
