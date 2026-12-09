@@ -1,0 +1,14 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: loteria-educativa-backend
+
+loteria:
+  datasets-path: ../datasets
+  room:
+    min-players: 2
+    max-players: 4
+    code-length: 6
+    default-interval-seconds: 4
