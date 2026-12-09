@@ -1,0 +1,107 @@
+package com.lotoeduca.infrastructure.websocket;
+
+import com.lotoeduca.application.dto.CreateRoomRequest;
+import com.lotoeduca.application.dto.ErrorPayload;
+import com.lotoeduca.application.dto.JoinRoomRequest;
+import com.lotoeduca.application.dto.RoomStatePayload;
+import com.lotoeduca.application.dto.UpdateConfigRequest;
+import com.lotoeduca.application.dto.WsEvent;
+import com.lotoeduca.application.dto.WsEventType;
+import com.lotoeduca.application.usecase.CreateRoomUseCase;
+import com.lotoeduca.application.usecase.JoinRoomUseCase;
+import com.lotoeduca.application.usecase.UpdateRoomConfigUseCase;
+import com.lotoeduca.domain.exception.RoomDomainException;
+import com.lotoeduca.domain.port.EventPublisher;
+import org.springframework.messaging.handler.annotation.DestinationVariable;
+import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.stereotype.Controller;
+
+@Controller
+public class RoomWebSocketController {
+
+    private static final String USER_ROOM_QUEUE = "/queue/room";
+
+    private final CreateRoomUseCase createRoomUseCase;
+    private final JoinRoomUseCase joinRoomUseCase;
+    private final UpdateRoomConfigUseCase updateRoomConfigUseCase;
+    private final EventPublisher eventPublisher;
+
+    public RoomWebSocketController(
+            CreateRoomUseCase createRoomUseCase,
+            JoinRoomUseCase joinRoomUseCase,
+            UpdateRoomConfigUseCase updateRoomConfigUseCase,
+            EventPublisher eventPublisher
+    ) {
+        this.createRoomUseCase = createRoomUseCase;
+        this.joinRoomUseCase = joinRoomUseCase;
+        this.updateRoomConfigUseCase = updateRoomConfigUseCase;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @MessageMapping("/room/create")
+    public void createRoom(
+            @Payload CreateRoomRequest request,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        WsEvent<RoomStatePayload> event = createRoomUseCase.execute(sessionId, request);
+        // Also deliver privately to the host so they receive the generated roomCode immediately
+        eventPublisher.publishToSession(sessionId, USER_ROOM_QUEUE, event);
+    }
+
+    @MessageMapping("/room/{roomCode}/join")
+    public void joinRoom(
+            @DestinationVariable String roomCode,
+            @Payload JoinRoomRequest request,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        joinRoomUseCase.execute(roomCode, sessionId, request);
+    }
+
+    @MessageMapping("/room/{roomCode}/config")
+    public void updateConfig(
+            @DestinationVariable String roomCode,
+            @Payload UpdateConfigRequest request,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        updateRoomConfigUseCase.execute(roomCode, sessionId, request);
+    }
+
+    @MessageExceptionHandler(RoomDomainException.class)
+    public void handleRoomDomainException(
+            RoomDomainException ex,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = headerAccessor != null ? headerAccessor.getSessionId() : null;
+        WsEvent<ErrorPayload> errorEvent = WsEvent.of(
+                WsEventType.ERROR,
+                new ErrorPayload(ex.getErrorCode().name(), ex.getMessage())
+        );
+        eventPublisher.publishErrorToSession(sessionId, errorEvent);
+    }
+
+    @MessageExceptionHandler(IllegalArgumentException.class)
+    public void handleIllegalArgumentException(
+            IllegalArgumentException ex,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = headerAccessor != null ? headerAccessor.getSessionId() : null;
+        WsEvent<ErrorPayload> errorEvent = WsEvent.of(
+                WsEventType.ERROR,
+                new ErrorPayload("INVALID_REQUEST", ex.getMessage())
+        );
+        eventPublisher.publishErrorToSession(sessionId, errorEvent);
+    }
+
+    private static String requireSessionId(SimpMessageHeaderAccessor headerAccessor) {
+        if (headerAccessor == null || headerAccessor.getSessionId() == null || headerAccessor.getSessionId().isBlank()) {
+            throw new IllegalArgumentException("No se pudo identificar la sesión WebSocket del cliente.");
+        }
+        return headerAccessor.getSessionId();
+    }
+}

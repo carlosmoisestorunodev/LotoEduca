@@ -3,9 +3,9 @@ server:
 
 spring:
   application:
-    name: loteria-educativa-backend
+    name: lotoeduca-backend
 
-loteria:
+lotoeduca:
   datasets-path: ../datasets
   room:
     min-players: 2
