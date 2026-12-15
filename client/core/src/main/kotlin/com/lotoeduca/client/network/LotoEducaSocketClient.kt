@@ -29,6 +29,13 @@ class LotoEducaSocketClient(
     @Volatile
     private var webSocket: WebSocket? = null
 
+    @Volatile
+    var isConnected: Boolean = false
+        private set
+
+    @Volatile
+    private var subscribedRoomCode: String? = null
+
     private val subscriptionCounter = AtomicInteger(0)
 
     fun connect() {
@@ -51,12 +58,16 @@ class LotoEducaSocketClient(
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 this@LotoEducaSocketClient.webSocket = null
+                isConnected = false
+                subscribedRoomCode = null
                 val message = reason.ifBlank { "Conexión cerrada ($code)" }
                 uiDispatcher.dispatch { listener?.onDisconnected(message) }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 this@LotoEducaSocketClient.webSocket = null
+                isConnected = false
+                subscribedRoomCode = null
                 val message = t.message ?: "Error de conexión WebSocket"
                 uiDispatcher.dispatch { listener?.onDisconnected(message) }
             }
@@ -66,6 +77,8 @@ class LotoEducaSocketClient(
     fun disconnect() {
         val currentSocket = webSocket ?: return
         webSocket = null
+        isConnected = false
+        subscribedRoomCode = null
         try {
             currentSocket.send(StompCodec.encode(StompCodec.disconnect()))
         } catch (_: Exception) {
@@ -82,6 +95,10 @@ class LotoEducaSocketClient(
 
     fun subscribeToRoom(roomCode: String) {
         val normalizedCode = roomCode.trim().uppercase(Locale.ROOT)
+        if (normalizedCode.isEmpty() || subscribedRoomCode == normalizedCode) {
+            return
+        }
+        subscribedRoomCode = normalizedCode
         sendFrame(
             StompCodec.subscribe(
                 id = "sub-room-${subscriptionCounter.incrementAndGet()}",
@@ -139,6 +156,7 @@ class LotoEducaSocketClient(
         val frame = StompCodec.decode(rawMessage) ?: return
         when (frame.command.uppercase(Locale.ROOT)) {
             "CONNECTED" -> {
+                isConnected = true
                 sendFrame(StompCodec.subscribe("sub-user-room", "/user/queue/room"))
                 sendFrame(StompCodec.subscribe("sub-user-board", "/user/queue/board"))
                 sendFrame(StompCodec.subscribe("sub-user-errors", "/user/queue/errors"))
@@ -165,6 +183,9 @@ class LotoEducaSocketClient(
             when (type) {
                 "ROOM_STATE_UPDATED" -> {
                     val dto = gson.fromJson(payload, RoomStateDto::class.java)
+                    if (dto.roomCode.isNotBlank()) {
+                        subscribeToRoom(dto.roomCode)
+                    }
                     uiDispatcher.dispatch { listener?.onRoomStateUpdated(dto) }
                 }
 
