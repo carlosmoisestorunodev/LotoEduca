@@ -107,7 +107,7 @@ class LotoEducaSocketClient(
         )
     }
 
-    fun createRoom(playerName: String, deckId: String, intervalSeconds: Int = 4) {
+    fun createRoom(playerName: String, deckId: String, intervalSeconds: Int = 5) {
         val body = gson.toJson(
             mapOf(
                 "playerName" to playerName,

@@ -1,13 +1,20 @@
 package com.lotoeduca.domain;
 
 import com.lotoeduca.domain.exception.RoomDomainException;
+import com.lotoeduca.domain.model.Card;
+import com.lotoeduca.domain.model.Deck;
 import com.lotoeduca.domain.model.GameRoom;
 import com.lotoeduca.domain.model.Player;
 import com.lotoeduca.domain.model.RoomErrorCode;
 import com.lotoeduca.domain.model.RoomStatus;
+import com.lotoeduca.domain.service.BoardGenerator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+import java.util.Random;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,18 +27,29 @@ class GameRoomTest {
     private static final String DECK_ID = "math-multiplication";
 
     @Test
-    void shouldDefaultIntervalSecondsToFourWhenNull() {
+    void shouldDefaultIntervalSecondsToFiveWhenNull() {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
         GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, null, host);
 
-        assertEquals(4, room.getIntervalSeconds());
+        assertEquals(5, room.getIntervalSeconds());
         assertEquals(RoomStatus.WAITING_FOR_PLAYERS, room.getStatus());
         assertEquals(1, room.getPlayers().size());
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 1, 2, 6, 10, -3})
-    void shouldRejectOutOfRangeIntervalOnCreation(int invalidInterval) {
+    @ValueSource(ints = {3, 5, 10})
+    void shouldAcceptAllowedIntervalsOnCreationAndUpdate(int validInterval) {
+        Player host = new Player("p-1", "sess-1", "Carlos", true);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, validInterval, host);
+        assertEquals(validInterval, room.getIntervalSeconds());
+
+        room.updateConfig("sess-1", DECK_ID, validInterval);
+        assertEquals(validInterval, room.getIntervalSeconds());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 4, 6, 7, 11, -3})
+    void shouldRejectDisallowedIntervalOnCreation(int invalidInterval) {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
 
         RoomDomainException ex = assertThrows(
@@ -43,10 +61,10 @@ class GameRoomTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {2, 6})
-    void shouldRejectOutOfRangeIntervalOnConfigUpdate(int invalidInterval) {
+    @ValueSource(ints = {2, 4, 6, 11})
+    void shouldRejectDisallowedIntervalOnConfigUpdate(int invalidInterval) {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
-        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 4, host);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
 
         RoomDomainException ex = assertThrows(
                 RoomDomainException.class,
@@ -56,13 +74,13 @@ class GameRoomTest {
         assertEquals(RoomErrorCode.INVALID_INTERVAL, ex.getErrorCode());
         // Atomic validation: deckId must remain unchanged when interval is invalid
         assertEquals(DECK_ID, room.getDeckId());
-        assertEquals(4, room.getIntervalSeconds());
+        assertEquals(5, room.getIntervalSeconds());
     }
 
     @Test
     void shouldThrowRoomFullWhenAddingFifthPlayer() {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
-        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 4, host);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.addPlayer(new Player("p-3", "sess-3", "Luis", false));
         room.addPlayer(new Player("p-4", "sess-4", "Sofía", false));
@@ -79,7 +97,7 @@ class GameRoomTest {
     @Test
     void shouldThrowNotHostWhenNonHostUpdatesConfig() {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
-        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 4, host);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
 
         RoomDomainException ex = assertThrows(
@@ -89,27 +107,23 @@ class GameRoomTest {
 
         assertEquals(RoomErrorCode.NOT_HOST, ex.getErrorCode());
         assertEquals(DECK_ID, room.getDeckId());
-        assertEquals(4, room.getIntervalSeconds());
+        assertEquals(5, room.getIntervalSeconds());
     }
 
     @Test
     void canStartShouldReturnFalseWithOnePlayerAndTrueWithTwoToFourPlayersForHost() {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
-        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 4, host);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
 
-        // 1 player -> false
         assertFalse(room.canStart("sess-1"));
 
-        // 2 players -> true for host, false for guest
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         assertTrue(room.canStart("sess-1"));
         assertFalse(room.canStart("sess-2"));
 
-        // 3 players -> true for host
         room.addPlayer(new Player("p-3", "sess-3", "Luis", false));
         assertTrue(room.canStart("sess-1"));
 
-        // 4 players -> true for host
         room.addPlayer(new Player("p-4", "sess-4", "Sofía", false));
         assertTrue(room.canStart("sess-1"));
     }
@@ -117,7 +131,7 @@ class GameRoomTest {
     @Test
     void shouldRejectJoiningWhenRoomIsNotWaitingForPlayers() {
         Player host = new Player("p-1", "sess-1", "Carlos", true);
-        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 4, host);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.transitionTo(RoomStatus.PLAYING);
 
@@ -127,5 +141,59 @@ class GameRoomTest {
         );
 
         assertEquals(RoomErrorCode.ROOM_NOT_ACCEPTING_PLAYERS, ex.getErrorCode());
+    }
+
+    @Test
+    void resetToLobbyShouldClearGameStateFromFinishedAndBeIdempotentInWaiting() {
+        Deck deck = sampleDeck();
+        Player host = new Player("p-1", "sess-1", "Carlos", true);
+        Player guest = new Player("p-2", "sess-2", "Ana", false);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
+        room.addPlayer(guest);
+
+        room.startCountdown("sess-1", deck, new BoardGenerator(new Random(7L)), new Random(7L));
+        room.startPlaying();
+        room.drawNextCard();
+        host.incrementMarkedCount();
+        guest.incrementMarkedCount();
+        room.finishGame();
+
+        room.resetToLobby();
+
+        assertEquals(RoomStatus.WAITING_FOR_PLAYERS, room.getStatus());
+        assertTrue(room.getCalledCardIds().isEmpty());
+        assertEquals(0, room.getNextCardIndex());
+        assertTrue(room.getPlayerBoard("p-1").isEmpty());
+        assertTrue(room.getPlayerBoard("p-2").isEmpty());
+        assertEquals(0, host.getMarkedCount());
+        assertEquals(0, guest.getMarkedCount());
+
+        // Idempotent second call when already WAITING_FOR_PLAYERS
+        room.resetToLobby();
+        assertEquals(RoomStatus.WAITING_FOR_PLAYERS, room.getStatus());
+    }
+
+    @Test
+    void resetToLobbyShouldRejectPlayingAndCountdownStates() {
+        Deck deck = sampleDeck();
+        Player host = new Player("p-1", "sess-1", "Carlos", true);
+        Player guest = new Player("p-2", "sess-2", "Ana", false);
+        GameRoom room = new GameRoom(ROOM_CODE, DECK_ID, 5, host);
+        room.addPlayer(guest);
+
+        room.startCountdown("sess-1", deck, new BoardGenerator(new Random(7L)), new Random(7L));
+        RoomDomainException countdownEx = assertThrows(RoomDomainException.class, room::resetToLobby);
+        assertEquals(RoomErrorCode.ROOM_NOT_FINISHED, countdownEx.getErrorCode());
+
+        room.startPlaying();
+        RoomDomainException playingEx = assertThrows(RoomDomainException.class, room::resetToLobby);
+        assertEquals(RoomErrorCode.ROOM_NOT_FINISHED, playingEx.getErrorCode());
+    }
+
+    private static Deck sampleDeck() {
+        List<Card> cards = IntStream.rangeClosed(1, Deck.EXPECTED_CARD_COUNT)
+                .mapToObj(i -> new Card(i, "Q" + i, "A" + i))
+                .toList();
+        return new Deck(DECK_ID, "Tablas", "MATHEMATICS", "es", cards);
     }
 }

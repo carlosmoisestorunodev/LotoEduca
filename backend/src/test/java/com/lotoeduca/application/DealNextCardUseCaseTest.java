@@ -61,7 +61,7 @@ class DealNextCardUseCaseTest {
         Deck deck = sampleDeck();
         Player host = new Player("p-1", "sess-1", "Carlos", true);
         Player guest = new Player("p-2", "sess-2", "Ana", false);
-        room = new GameRoom(ROOM_CODE, deck.deckId(), 4, host);
+        room = new GameRoom(ROOM_CODE, deck.deckId(), 5, host);
         room.addPlayer(guest);
         room.startCountdown("sess-1", deck, new BoardGenerator(new Random(11L)), new Random(11L));
         room.startPlaying();
@@ -94,7 +94,7 @@ class DealNextCardUseCaseTest {
         CardCalledPayload firstCard = (CardCalledPayload) firstEvent.payload();
         assertEquals(1, firstCard.cardNumber());
         assertEquals(54, firstCard.totalCards());
-        assertEquals(4000L, firstCard.timeLimitMs());
+        assertEquals(5000L, firstCard.timeLimitMs());
 
         WsEvent<?> lastEvent = captor.getAllValues().getLast();
         assertEquals(WsEventType.GAME_OVER, lastEvent.type());

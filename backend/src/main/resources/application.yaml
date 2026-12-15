@@ -11,4 +11,4 @@ lotoeduca:
     min-players: 2
     max-players: 4
     code-length: 6
-    default-interval-seconds: 4
+    default-interval-seconds: 5

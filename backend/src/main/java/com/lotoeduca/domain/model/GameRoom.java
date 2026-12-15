@@ -22,9 +22,8 @@ public class GameRoom {
 
     public static final int MIN_PLAYERS_TO_START = 2;
     public static final int MAX_PLAYERS = 4;
-    public static final int MIN_INTERVAL_SECONDS = 3;
-    public static final int MAX_INTERVAL_SECONDS = 5;
-    public static final int DEFAULT_INTERVAL_SECONDS = 4;
+    public static final Set<Integer> ALLOWED_INTERVAL_SECONDS = Set.of(3, 5, 10);
+    public static final int DEFAULT_INTERVAL_SECONDS = 5;
 
     private final String roomCode;
     private RoomStatus status;
@@ -348,6 +347,37 @@ public class GameRoom {
         }
     }
 
+    public void resetToLobby() {
+        lock.lock();
+        try {
+            if (status == RoomStatus.WAITING_FOR_PLAYERS) {
+                return;
+            }
+            if (status != RoomStatus.FINISHED) {
+                throw new RoomDomainException(
+                        RoomErrorCode.ROOM_NOT_FINISHED,
+                        "Solo se puede reiniciar al lobby desde una partida finalizada (estado actual: " + status + ")."
+                );
+            }
+            this.status = RoomStatus.WAITING_FOR_PLAYERS;
+            clearActiveGameState();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public boolean hasPlayerSession(String sessionId) {
+        lock.lock();
+        try {
+            if (sessionId == null || sessionId.isBlank()) {
+                return false;
+            }
+            return players.stream().anyMatch(p -> p.getSessionId().equals(sessionId));
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public PlayerDisconnectResult removePlayerBySessionId(String sessionId) {
         lock.lock();
         try {
@@ -479,11 +509,10 @@ public class GameRoom {
     }
 
     private static int validateInterval(int intervalSeconds) {
-        if (intervalSeconds < MIN_INTERVAL_SECONDS || intervalSeconds > MAX_INTERVAL_SECONDS) {
+        if (!ALLOWED_INTERVAL_SECONDS.contains(intervalSeconds)) {
             throw new RoomDomainException(
                     RoomErrorCode.INVALID_INTERVAL,
-                    "El intervalo entre cartas debe estar entre "
-                            + MIN_INTERVAL_SECONDS + " y " + MAX_INTERVAL_SECONDS + " segundos."
+                    "El intervalo entre cartas debe ser 3, 5 o 10 segundos (recibido: " + intervalSeconds + ")."
             );
         }
         return intervalSeconds;

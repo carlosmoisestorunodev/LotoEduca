@@ -40,7 +40,7 @@ data class LobbyViewState(
         const val MIN_PLAYERS_TO_START = 2
         const val MAX_PLAYERS = 4
 
-        val INTERVAL_OPTIONS: List<Int> = listOf(3, 4, 5)
+        val INTERVAL_OPTIONS: List<Int> = listOf(3, 5, 10)
 
         val DECK_OPTIONS: List<DeckOption> = listOf(
             DeckOption("math-multiplication", "Tablas de Multiplicar"),

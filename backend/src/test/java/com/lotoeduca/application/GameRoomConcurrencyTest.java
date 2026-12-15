@@ -85,7 +85,7 @@ class GameRoomConcurrencyTest {
         Player player1 = new Player("p-1", "sess-1", "Carlos", true);
         Player player2 = new Player("p-2", "sess-2", "Ana", false);
 
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4, player1);
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5, player1);
         room.addPlayer(player2);
         room.startCountdown("sess-1", deck, new BoardGenerator(new Random(100L)), new Random(100L));
         room.startPlaying();

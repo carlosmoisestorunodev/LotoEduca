@@ -17,7 +17,7 @@ class LobbyViewStateTest {
             roomCode = "A7K9M2",
             status = "WAITING_FOR_PLAYERS",
             deckId = "math-multiplication",
-            intervalSeconds = 4,
+            intervalSeconds = 5,
             players = listOf(
                 PlayerSummaryDto("p-1", "Carlos", isHost = true, markedCount = 0),
                 PlayerSummaryDto("p-2", "Ana", isHost = false, markedCount = 0)
@@ -36,7 +36,7 @@ class LobbyViewStateTest {
             roomCode = "A7K9M2",
             status = "WAITING_FOR_PLAYERS",
             deckId = "chemistry-elements",
-            intervalSeconds = 4,
+            intervalSeconds = 5,
             players = listOf(
                 PlayerSummaryDto("p-1", "Carlos", isHost = true, markedCount = 0)
             )
@@ -80,6 +80,6 @@ class LobbyViewStateTest {
         assertEquals("english-verbs", LobbyViewState.deckIdForLabel("Irregular Verbs"))
         assertNull(LobbyViewState.deckIdForLabel("Desconocido"))
 
-        assertEquals(listOf(3, 4, 5), LobbyViewState.INTERVAL_OPTIONS)
+        assertEquals(listOf(3, 5, 10), LobbyViewState.INTERVAL_OPTIONS)
     }
 }

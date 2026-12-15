@@ -11,6 +11,7 @@ import com.lotoeduca.application.dto.WsEventType;
 import com.lotoeduca.application.usecase.CreateRoomUseCase;
 import com.lotoeduca.application.usecase.JoinRoomUseCase;
 import com.lotoeduca.application.usecase.MarkCellUseCase;
+import com.lotoeduca.application.usecase.RequestRematchUseCase;
 import com.lotoeduca.application.usecase.StartGameUseCase;
 import com.lotoeduca.application.usecase.UpdateRoomConfigUseCase;
 import com.lotoeduca.domain.exception.RoomDomainException;
@@ -32,6 +33,7 @@ public class RoomWebSocketController {
     private final UpdateRoomConfigUseCase updateRoomConfigUseCase;
     private final StartGameUseCase startGameUseCase;
     private final MarkCellUseCase markCellUseCase;
+    private final RequestRematchUseCase requestRematchUseCase;
     private final EventPublisher eventPublisher;
 
     public RoomWebSocketController(
@@ -40,6 +42,7 @@ public class RoomWebSocketController {
             UpdateRoomConfigUseCase updateRoomConfigUseCase,
             StartGameUseCase startGameUseCase,
             MarkCellUseCase markCellUseCase,
+            RequestRematchUseCase requestRematchUseCase,
             EventPublisher eventPublisher
     ) {
         this.createRoomUseCase = createRoomUseCase;
@@ -47,6 +50,7 @@ public class RoomWebSocketController {
         this.updateRoomConfigUseCase = updateRoomConfigUseCase;
         this.startGameUseCase = startGameUseCase;
         this.markCellUseCase = markCellUseCase;
+        this.requestRematchUseCase = requestRematchUseCase;
         this.eventPublisher = eventPublisher;
     }
 
@@ -98,6 +102,15 @@ public class RoomWebSocketController {
     ) {
         String sessionId = requireSessionId(headerAccessor);
         markCellUseCase.execute(roomCode, sessionId, request);
+    }
+
+    @MessageMapping("/room/{roomCode}/rematch")
+    public void requestRematch(
+            @DestinationVariable String roomCode,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        requestRematchUseCase.execute(roomCode, sessionId);
     }
 
     @MessageExceptionHandler(RoomDomainException.class)

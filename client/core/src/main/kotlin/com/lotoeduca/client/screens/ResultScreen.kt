@@ -109,10 +109,11 @@ class ResultScreen(
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
                     if (isDisabled) return
+                    game.socketClient.requestRematch(roomState.roomCode)
                     game.navigateTo(
                         LobbyScreen(
                             game = game,
-                            initialRoomState = roomState,
+                            initialRoomState = roomState.copy(status = "WAITING_FOR_PLAYERS"),
                             localPlayerName = localPlayerName,
                             localPlayerId = localPlayerId
                         )

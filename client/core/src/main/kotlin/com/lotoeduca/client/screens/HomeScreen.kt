@@ -259,6 +259,6 @@ class HomeScreen(
 
     companion object {
         private const val DEFAULT_DECK_ID = "math-multiplication"
-        private const val DEFAULT_INTERVAL_SECONDS = 4
+        private const val DEFAULT_INTERVAL_SECONDS = 5
     }
 }

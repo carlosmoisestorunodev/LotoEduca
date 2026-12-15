@@ -60,7 +60,7 @@ class CreateRoomUseCaseTest {
         when(roomRepository.existsByCode("B8P4Q3")).thenReturn(false);
         when(roomRepository.save(any(GameRoom.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        CreateRoomRequest request = new CreateRoomRequest("Carlos", "math-multiplication", 4);
+        CreateRoomRequest request = new CreateRoomRequest("Carlos", "math-multiplication", 5);
         WsEvent<RoomStatePayload> event = useCase.execute("sess-host", request);
 
         assertEquals(WsEventType.ROOM_STATE_UPDATED, event.type());
@@ -69,7 +69,7 @@ class CreateRoomUseCaseTest {
         assertEquals(6, event.payload().roomCode().length());
         assertEquals(RoomStatus.WAITING_FOR_PLAYERS, event.payload().status());
         assertEquals("math-multiplication", event.payload().deckId());
-        assertEquals(4, event.payload().intervalSeconds());
+        assertEquals(5, event.payload().intervalSeconds());
         assertEquals(1, event.payload().players().size());
         assertEquals("Carlos", event.payload().players().getFirst().name());
         assertTrue(event.payload().players().getFirst().isHost());
@@ -101,7 +101,7 @@ class CreateRoomUseCaseTest {
     void shouldRejectNonExistentDeckWhenCreatingRoom() {
         when(deckProvider.existsById("unknown-deck")).thenReturn(false);
 
-        CreateRoomRequest request = new CreateRoomRequest("Carlos", "unknown-deck", 4);
+        CreateRoomRequest request = new CreateRoomRequest("Carlos", "unknown-deck", 5);
 
         RoomDomainException ex = assertThrows(
                 RoomDomainException.class,

@@ -75,7 +75,7 @@ class StartGameUseCaseTest {
 
     @Test
     void shouldStartCountdownAssignBoardsAndScheduleFixedRateDealerAfterCountdown() {
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
 
@@ -107,12 +107,12 @@ class StartGameUseCaseTest {
 
         countdownTaskCaptor.getValue().run();
         assertEquals(RoomStatus.PLAYING, room.getStatus());
-        verify(roomSchedulerPort).scheduleAtFixedRate(eq(ROOM_CODE), eq(4L), any(Runnable.class));
+        verify(roomSchedulerPort).scheduleAtFixedRate(eq(ROOM_CODE), eq(5L), any(Runnable.class));
     }
 
     @Test
     void shouldRejectStartWhenRequesterIsNotHost() {
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
 
@@ -128,7 +128,7 @@ class StartGameUseCaseTest {
 
     @Test
     void shouldRejectStartWhenFewerThanTwoPlayers() {
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
 
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));

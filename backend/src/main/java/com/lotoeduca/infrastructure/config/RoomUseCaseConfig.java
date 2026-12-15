@@ -5,6 +5,7 @@ import com.lotoeduca.application.usecase.DealNextCardUseCase;
 import com.lotoeduca.application.usecase.HandleDisconnectUseCase;
 import com.lotoeduca.application.usecase.JoinRoomUseCase;
 import com.lotoeduca.application.usecase.MarkCellUseCase;
+import com.lotoeduca.application.usecase.RequestRematchUseCase;
 import com.lotoeduca.application.usecase.StartGameUseCase;
 import com.lotoeduca.application.usecase.UpdateRoomConfigUseCase;
 import com.lotoeduca.domain.model.RoomCodeGenerator;
@@ -116,5 +117,13 @@ public class RoomUseCaseConfig {
                 eventPublisher,
                 roomSchedulerPort
         );
+    }
+
+    @Bean
+    public RequestRematchUseCase requestRematchUseCase(
+            RoomRepository roomRepository,
+            EventPublisher eventPublisher
+    ) {
+        return new RequestRematchUseCase(roomRepository, eventPublisher);
     }
 }

@@ -51,7 +51,7 @@ class UpdateRoomConfigUseCaseTest {
 
     @Test
     void shouldAllowHostToUpdateDeckAndInterval() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-host", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
         when(deckProvider.existsById("chemistry-elements")).thenReturn(true);
@@ -59,12 +59,12 @@ class UpdateRoomConfigUseCaseTest {
         WsEvent<RoomStatePayload> event = useCase.execute(
                 ROOM_CODE,
                 "sess-host",
-                new UpdateConfigRequest("chemistry-elements", 5)
+                new UpdateConfigRequest("chemistry-elements", 10)
         );
 
         assertEquals(WsEventType.ROOM_STATE_UPDATED, event.type());
         assertEquals("chemistry-elements", event.payload().deckId());
-        assertEquals(5, event.payload().intervalSeconds());
+        assertEquals(10, event.payload().intervalSeconds());
 
         verify(roomRepository).save(room);
         verify(eventPublisher).publishToRoom(eq(ROOM_CODE), eq(event));
@@ -72,7 +72,7 @@ class UpdateRoomConfigUseCaseTest {
 
     @Test
     void shouldThrowNotHostWhenNonHostAttemptsToUpdateConfig() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-host", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-guest", "Ana", false));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
@@ -89,7 +89,7 @@ class UpdateRoomConfigUseCaseTest {
 
     @Test
     void shouldRejectIntervalOutOfRange() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-host", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
         when(deckProvider.existsById("english-verbs")).thenReturn(true);
@@ -106,14 +106,14 @@ class UpdateRoomConfigUseCaseTest {
 
     @Test
     void shouldThrowDeckNotFoundWhenHostSelectsUnknownDeck() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-host", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
         when(deckProvider.existsById("non-existent-deck")).thenReturn(false);
 
         RoomDomainException ex = assertThrows(
                 RoomDomainException.class,
-                () -> useCase.execute(ROOM_CODE, "sess-host", new UpdateConfigRequest("non-existent-deck", 4))
+                () -> useCase.execute(ROOM_CODE, "sess-host", new UpdateConfigRequest("non-existent-deck", 5))
         );
 
         assertEquals(RoomErrorCode.DECK_NOT_FOUND, ex.getErrorCode());

@@ -187,7 +187,7 @@ class GameFlowWebSocketE2ETest {
 
         BlockingQueue<JsonNode> hostPrivateRoom = subscribeJson(hostSession, "/user/queue/room");
 
-        hostSession.send("/app/room/create", new CreateRoomRequest("Carlos", "chemistry-elements", 4));
+        hostSession.send("/app/room/create", new CreateRoomRequest("Carlos", "chemistry-elements", 5));
         JsonNode createdEvent = pollEvent(hostPrivateRoom, WsEventType.ROOM_STATE_UPDATED);
         String roomCode = createdEvent.get("payload").get("roomCode").asString();
 

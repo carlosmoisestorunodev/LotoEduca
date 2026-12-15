@@ -70,7 +70,7 @@ class HandleDisconnectUseCaseTest {
     @Test
     void shouldRevertCountdownToWaitingAndCancelSchedulerAndPromoteHostWhenPlayersDropBelowTwo() {
         Deck deck = sampleDeck();
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.startCountdown("sess-1", deck, new BoardGenerator(new Random(5L)), new Random(5L));
@@ -102,7 +102,7 @@ class HandleDisconnectUseCaseTest {
     @Test
     void shouldFinishWithInsufficientPlayersAndCancelSchedulerWhenPlayingDropsToOnePlayer() {
         Deck deck = sampleDeck();
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.startCountdown("sess-1", deck, new BoardGenerator(new Random(5L)), new Random(5L));
@@ -132,7 +132,7 @@ class HandleDisconnectUseCaseTest {
     @Test
     void shouldContinuePlayingAndMigrateHostWhenThreePlayersAndHostDisconnects() {
         Deck deck = sampleDeck();
-        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 4,
+        GameRoom room = new GameRoom(ROOM_CODE, deck.deckId(), 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.addPlayer(new Player("p-3", "sess-3", "Luis", false));
@@ -159,7 +159,7 @@ class HandleDisconnectUseCaseTest {
 
     @Test
     void shouldCloseAndDeleteRoomWhenLastPlayerDisconnectsInFinishedState() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.finishGame();
 

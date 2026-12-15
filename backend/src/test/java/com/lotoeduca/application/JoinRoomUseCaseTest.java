@@ -48,7 +48,7 @@ class JoinRoomUseCaseTest {
 
     @Test
     void shouldJoinExistingWaitingRoomAndBroadcastUpdatedState() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         when(roomRepository.findByCode(ROOM_CODE)).thenReturn(Optional.of(room));
 
@@ -78,7 +78,7 @@ class JoinRoomUseCaseTest {
 
     @Test
     void shouldThrowRoomFullWhenFifthPlayerTriesToJoin() {
-        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 4,
+        GameRoom room = new GameRoom(ROOM_CODE, "math-multiplication", 5,
                 new Player("p-1", "sess-1", "Carlos", true));
         room.addPlayer(new Player("p-2", "sess-2", "Ana", false));
         room.addPlayer(new Player("p-3", "sess-3", "Luis", false));

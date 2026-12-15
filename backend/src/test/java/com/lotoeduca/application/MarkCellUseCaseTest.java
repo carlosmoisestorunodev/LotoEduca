@@ -69,7 +69,7 @@ class MarkCellUseCaseTest {
         Deck deck = sampleDeck();
         Player host = new Player("p-1", "sess-1", "Carlos", true);
         Player guest = new Player("p-2", "sess-2", "Ana", false);
-        room = new GameRoom(ROOM_CODE, deck.deckId(), 4, host);
+        room = new GameRoom(ROOM_CODE, deck.deckId(), 5, host);
         room.addPlayer(guest);
         room.startCountdown("sess-1", deck, new BoardGenerator(new Random(42L)), new Random(42L));
         room.startPlaying();
