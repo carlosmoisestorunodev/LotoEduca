@@ -348,6 +348,96 @@ public class GameRoom {
         }
     }
 
+    public PlayerDisconnectResult removePlayerBySessionId(String sessionId) {
+        lock.lock();
+        try {
+            if (sessionId == null || sessionId.isBlank()) {
+                return PlayerDisconnectResult.notFound(this.status);
+            }
+
+            Player removedPlayer = null;
+            for (int i = 0; i < players.size(); i++) {
+                if (players.get(i).getSessionId().equals(sessionId)) {
+                    removedPlayer = players.remove(i);
+                    break;
+                }
+            }
+            if (removedPlayer == null) {
+                return PlayerDisconnectResult.notFound(this.status);
+            }
+
+            playerBoards.remove(removedPlayer.getPlayerId());
+
+            RoomStatus previousStatus = this.status;
+            boolean hostMigrated = false;
+            if (removedPlayer.isHost() && !players.isEmpty()) {
+                players.getFirst().setHost(true);
+                hostMigrated = true;
+            }
+
+            boolean shouldCancelScheduler = false;
+            boolean insufficientPlayersGameOver = false;
+
+            switch (previousStatus) {
+                case WAITING_FOR_PLAYERS -> {
+                    if (players.isEmpty()) {
+                        this.status = RoomStatus.CLOSED;
+                    }
+                }
+                case COUNTDOWN -> {
+                    if (players.isEmpty()) {
+                        this.status = RoomStatus.CLOSED;
+                        shouldCancelScheduler = true;
+                        clearActiveGameState();
+                    } else if (players.size() < MIN_PLAYERS_TO_START) {
+                        this.status = RoomStatus.WAITING_FOR_PLAYERS;
+                        shouldCancelScheduler = true;
+                        clearActiveGameState();
+                    }
+                }
+                case PLAYING -> {
+                    if (players.isEmpty()) {
+                        this.status = RoomStatus.CLOSED;
+                        shouldCancelScheduler = true;
+                    } else if (players.size() < MIN_PLAYERS_TO_START) {
+                        this.status = RoomStatus.FINISHED;
+                        shouldCancelScheduler = true;
+                        insufficientPlayersGameOver = true;
+                    }
+                }
+                case FINISHED -> {
+                    if (players.isEmpty()) {
+                        this.status = RoomStatus.CLOSED;
+                    }
+                }
+                case CLOSED -> {
+                    // Already closed
+                }
+            }
+
+            return new PlayerDisconnectResult(
+                    true,
+                    previousStatus,
+                    this.status,
+                    hostMigrated,
+                    shouldCancelScheduler,
+                    insufficientPlayersGameOver
+            );
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void clearActiveGameState() {
+        this.shuffledDeck = List.of();
+        this.calledCardIds.clear();
+        this.nextCardIndex = 0;
+        this.playerBoards.clear();
+        for (Player player : players) {
+            player.resetMarkedCount();
+        }
+    }
+
     public void transitionTo(RoomStatus newStatus) {
         Objects.requireNonNull(newStatus, "newStatus must not be null");
         lock.lock();

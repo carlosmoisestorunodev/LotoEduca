@@ -10,6 +10,8 @@ public interface RoomRepository {
 
     Optional<GameRoom> findByCode(String roomCode);
 
+    Optional<GameRoom> findBySessionId(String sessionId);
+
     boolean existsByCode(String roomCode);
 
     void deleteByCode(String roomCode);

@@ -2,6 +2,7 @@ package com.lotoeduca.infrastructure.config;
 
 import com.lotoeduca.application.usecase.CreateRoomUseCase;
 import com.lotoeduca.application.usecase.DealNextCardUseCase;
+import com.lotoeduca.application.usecase.HandleDisconnectUseCase;
 import com.lotoeduca.application.usecase.JoinRoomUseCase;
 import com.lotoeduca.application.usecase.MarkCellUseCase;
 import com.lotoeduca.application.usecase.StartGameUseCase;
@@ -101,6 +102,19 @@ public class RoomUseCaseConfig {
                 eventPublisher,
                 roomSchedulerPort,
                 winConditionValidator
+        );
+    }
+
+    @Bean
+    public HandleDisconnectUseCase handleDisconnectUseCase(
+            RoomRepository roomRepository,
+            EventPublisher eventPublisher,
+            RoomSchedulerPort roomSchedulerPort
+    ) {
+        return new HandleDisconnectUseCase(
+                roomRepository,
+                eventPublisher,
+                roomSchedulerPort
         );
     }
 }
