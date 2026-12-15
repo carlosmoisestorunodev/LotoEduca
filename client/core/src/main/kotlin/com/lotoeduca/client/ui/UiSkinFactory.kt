@@ -43,9 +43,11 @@ class UiSkinFactory : Disposable {
         // Drawables
         val cardBg = createBorderedDrawable(COLOR_CARD, COLOR_BORDER, 2, 16)
         val panelBg = createBorderedDrawable(COLOR_SURFACE, COLOR_BORDER, 1, 12)
+        val bannerBg = createBorderedDrawable(COLOR_BANNER, COLOR_PRIMARY, 2, 18)
         val overlayBg = createSolidDrawable(Color(0.05f, 0.08f, 0.14f, 0.88f))
         skin.add("card-bg", cardBg, Drawable::class.java)
         skin.add("panel-bg", panelBg, Drawable::class.java)
+        skin.add("banner-bg", bannerBg, Drawable::class.java)
         skin.add("overlay-bg", overlayBg, Drawable::class.java)
 
         // Label styles
@@ -65,6 +67,10 @@ class UiSkinFactory : Disposable {
         skin.add("danger", createButtonStyle(bodyFont, COLOR_DANGER, COLOR_DANGER_DOWN, COLOR_DISABLED))
         skin.add("chip", createButtonStyle(smallFont, COLOR_SURFACE, COLOR_BORDER, COLOR_DISABLED))
         skin.add("chip-selected", createButtonStyle(smallFont, COLOR_PRIMARY, COLOR_PRIMARY_DOWN, COLOR_DISABLED))
+        skin.add("cell", createCellButtonStyle(smallFont, COLOR_CARD, COLOR_SURFACE, COLOR_BORDER, COLOR_TEXT_PRIMARY))
+        skin.add("cell-marked", createCellButtonStyle(smallFont, COLOR_SUCCESS_DARK, COLOR_SUCCESS_DOWN, COLOR_SUCCESS, COLOR_TEXT_PRIMARY))
+        skin.add("cell-winner", createCellButtonStyle(smallFont, COLOR_WINNER_BG, COLOR_WINNER_BG, COLOR_ACCENT_GOLD, COLOR_TEXT_PRIMARY))
+        skin.add("cell-error", createCellButtonStyle(smallFont, COLOR_DANGER, COLOR_DANGER_DOWN, COLOR_DANGER_TEXT, COLOR_TEXT_PRIMARY))
 
         // TextField style
         val fieldStyle = TextField.TextFieldStyle().apply {
@@ -126,6 +132,23 @@ class UiSkinFactory : Disposable {
             up = createBorderedDrawable(upColor, Color(1f, 1f, 1f, 0.12f), 1, 14)
             down = createBorderedDrawable(downColor, Color(1f, 1f, 1f, 0.2f), 1, 14)
             disabled = createBorderedDrawable(disabledColor, COLOR_BORDER, 1, 14)
+        }
+
+    private fun createCellButtonStyle(
+        font: BitmapFont,
+        fillColor: Color,
+        downColor: Color,
+        borderColor: Color,
+        textColor: Color
+    ): TextButton.TextButtonStyle =
+        TextButton.TextButtonStyle().apply {
+            this.font = font
+            fontColor = textColor
+            downFontColor = textColor
+            disabledFontColor = textColor
+            up = createBorderedDrawable(fillColor, borderColor, 2, 8)
+            down = createBorderedDrawable(downColor, borderColor, 2, 8)
+            disabled = createBorderedDrawable(fillColor, borderColor, 2, 8)
         }
 
     private fun createFont(size: Int, fallbackScale: Float): BitmapFont {
@@ -198,7 +221,9 @@ class UiSkinFactory : Disposable {
     companion object {
         val COLOR_BACKGROUND: Color = Color.valueOf("0F172A")
         val COLOR_CARD: Color = Color.valueOf("1E293B")
+        val COLOR_BANNER: Color = Color.valueOf("172554")
         val COLOR_SURFACE: Color = Color.valueOf("293548")
+        val COLOR_WINNER_BG: Color = Color.valueOf("B45309")
         val COLOR_INPUT_BG: Color = Color.valueOf("0B1220")
         val COLOR_BORDER: Color = Color.valueOf("475569")
         val COLOR_PRIMARY: Color = Color.valueOf("3B82F6")

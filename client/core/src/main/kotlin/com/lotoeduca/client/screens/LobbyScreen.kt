@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.Array as GdxArray
 import com.lotoeduca.client.LotoEducaGame
+import com.lotoeduca.client.model.BoardAssignedDto
 import com.lotoeduca.client.model.ErrorDto
 import com.lotoeduca.client.model.GameCountdownDto
 import com.lotoeduca.client.model.RoomStateDto
@@ -290,6 +291,19 @@ class LobbyScreen(
     override fun onGameCountdown(countdown: GameCountdownDto) {
         countdownLabel.setText("Iniciando en ${countdown.secondsRemaining}...")
         countdownOverlay.isVisible = true
+    }
+
+    override fun onBoardAssigned(board: BoardAssignedDto) {
+        val resolvedLocalId = viewState.localPlayer()?.playerId ?: viewState.localPlayerId
+        game.navigateTo(
+            GameScreen(
+                game = game,
+                initialRoomState = viewState.roomState,
+                localPlayerId = resolvedLocalId,
+                localPlayerName = viewState.localPlayerName,
+                boardAssigned = board
+            )
+        )
     }
 
     override fun onError(error: ErrorDto) {
