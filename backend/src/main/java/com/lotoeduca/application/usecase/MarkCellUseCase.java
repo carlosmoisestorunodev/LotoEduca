@@ -66,7 +66,8 @@ public class MarkCellUseCase {
                                     GameOverPayload.winnerFound(
                                             result.playerId(),
                                             result.playerName(),
-                                            result.winningLine()
+                                            result.winningLine(),
+                                            room.buildStandings(result.playerId())
                                     )
                             )
                     );

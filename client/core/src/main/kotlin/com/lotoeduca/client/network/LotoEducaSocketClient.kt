@@ -36,6 +36,11 @@ class LotoEducaSocketClient(
     @Volatile
     private var subscribedRoomCode: String? = null
 
+    @Volatile
+    private var subscribedRoomSubId: String? = null
+
+    internal var testFrameSender: ((String) -> Unit)? = null
+
     private val subscriptionCounter = AtomicInteger(0)
 
     fun connect() {
@@ -60,6 +65,7 @@ class LotoEducaSocketClient(
                 this@LotoEducaSocketClient.webSocket = null
                 isConnected = false
                 subscribedRoomCode = null
+                subscribedRoomSubId = null
                 val message = reason.ifBlank { "Conexión cerrada ($code)" }
                 uiDispatcher.dispatch { listener?.onDisconnected(message) }
             }
@@ -68,6 +74,7 @@ class LotoEducaSocketClient(
                 this@LotoEducaSocketClient.webSocket = null
                 isConnected = false
                 subscribedRoomCode = null
+                subscribedRoomSubId = null
                 val message = t.message ?: "Error de conexión WebSocket"
                 uiDispatcher.dispatch { listener?.onDisconnected(message) }
             }
@@ -79,6 +86,7 @@ class LotoEducaSocketClient(
         webSocket = null
         isConnected = false
         subscribedRoomCode = null
+        subscribedRoomSubId = null
         try {
             currentSocket.send(StompCodec.encode(StompCodec.disconnect()))
         } catch (_: Exception) {
@@ -98,13 +106,27 @@ class LotoEducaSocketClient(
         if (normalizedCode.isEmpty() || subscribedRoomCode == normalizedCode) {
             return
         }
+        val subId = "sub-room-${subscriptionCounter.incrementAndGet()}"
         subscribedRoomCode = normalizedCode
+        subscribedRoomSubId = subId
         sendFrame(
             StompCodec.subscribe(
-                id = "sub-room-${subscriptionCounter.incrementAndGet()}",
+                id = subId,
                 destination = "/topic/room/$normalizedCode"
             )
         )
+    }
+
+    fun leaveRoom(roomCode: String) {
+        val normalizedCode = roomCode.trim().uppercase(Locale.ROOT)
+        if (normalizedCode.isEmpty()) return
+        sendFrame(StompCodec.send("/app/room/$normalizedCode/leave", "{}"))
+        val currentSubId = subscribedRoomSubId
+        subscribedRoomCode = null
+        subscribedRoomSubId = null
+        if (currentSubId != null) {
+            sendFrame(StompCodec.unsubscribe(currentSubId))
+        }
     }
 
     fun createRoom(playerName: String, deckId: String, intervalSeconds: Int = 5) {
@@ -229,7 +251,13 @@ class LotoEducaSocketClient(
     }
 
     private fun sendFrame(frame: StompFrame) {
-        webSocket?.send(StompCodec.encode(frame))
+        val encoded = StompCodec.encode(frame)
+        val sender = testFrameSender
+        if (sender != null) {
+            sender.invoke(encoded)
+        } else {
+            webSocket?.send(encoded)
+        }
     }
 
     companion object {

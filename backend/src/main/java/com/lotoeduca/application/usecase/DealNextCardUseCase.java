@@ -66,7 +66,7 @@ public class DealNextCardUseCase {
                     roomRepository.save(room);
                     eventPublisher.publishToRoom(
                             normalizedCode,
-                            WsEvent.of(WsEventType.GAME_OVER, GameOverPayload.deckExhausted())
+                            WsEvent.of(WsEventType.GAME_OVER, GameOverPayload.deckExhausted(room.buildStandings(null)))
                     );
                 } finally {
                     roomSchedulerPort.cancel(normalizedCode);

@@ -99,6 +99,12 @@ object StompCodec {
             )
         )
 
+    fun unsubscribe(id: String): StompFrame =
+        StompFrame(
+            command = "UNSUBSCRIBE",
+            headers = mapOf("id" to id)
+        )
+
     fun send(destination: String, jsonBody: String = "{}"): StompFrame =
         StompFrame(
             command = "SEND",

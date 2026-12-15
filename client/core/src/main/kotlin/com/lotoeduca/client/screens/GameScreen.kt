@@ -2,6 +2,7 @@ package com.lotoeduca.client.screens
 
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.actions.Actions
+import com.badlogic.gdx.scenes.scene2d.ui.Dialog
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
@@ -63,10 +64,20 @@ class GameScreen(
         val topInfoRow = Table(skin)
         val roomLabel = Label("Sala: ${boardState.roomCode}", skin, "host-badge")
         deckCounterLabel = Label(boardState.deckCounterLabel(), skin, "muted").apply {
-            setAlignment(Align.right)
+            setAlignment(Align.center)
+        }
+        val leaveButton = TextButton("Abandonar", skin, "danger").apply {
+            addListener(object : ChangeListener() {
+                override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    if (!isGameOver) {
+                        showAbandonConfirmationDialog()
+                    }
+                }
+            })
         }
         topInfoRow.add(roomLabel).left().expandX()
-        topInfoRow.add(deckCounterLabel).right()
+        topInfoRow.add(deckCounterLabel).center().padRight(8f)
+        topInfoRow.add(leaveButton).right().height(34f).padLeft(4f)
 
         playersHudTable = Table(skin).apply {
             left()
@@ -226,6 +237,7 @@ class GameScreen(
 
         val bannerText = when (result.reason) {
             "WINNER_FOUND" -> "¡Lotería! Ganó ${result.winnerName ?: "un jugador"}"
+            "OPPONENT_ABANDONED" -> "¡Victoria por abandono! Ganó ${result.winnerName ?: "un jugador"}"
             "DECK_EXHAUSTED" -> "Mazo agotado — Empate"
             "INSUFFICIENT_PLAYERS" -> "Partida finalizada"
             else -> "Fin de la partida"
@@ -280,6 +292,45 @@ class GameScreen(
                 }
             )
         )
+    }
+
+    private fun showAbandonConfirmationDialog() {
+        val dialog = object : Dialog("¿Abandonar partida?", skin) {
+            override fun result(confirmObject: Any?) {
+                if (confirmObject == true && !isGameOver) {
+                    isGameOver = true
+                    val abandonedCode = boardState.roomCode
+                    game.socketClient.leaveRoom(abandonedCode)
+                    game.navigateTo(
+                        HomeScreen(
+                            game = game,
+                            initialPlayerName = boardState.localPlayerName,
+                            statusBanner = "Abandonaste la sala $abandonedCode (Derrota registrada). " +
+                                "Puedes crear/unirte a otra sala o esperar a que termine para volver a entrar.",
+                            prefillRoomCode = abandonedCode
+                        )
+                    )
+                }
+            }
+        }
+        dialog.isModal = true
+        dialog.isMovable = false
+        dialog.pad(20f)
+        dialog.contentTable.pad(14f, 8f, 18f, 8f)
+        val messageLabel = Label(
+            "Si abandonas ahora, perderás esta partida en tu historial de puntajes.\n" +
+                "Podrás crear otra sala, unirte a otra o volver a esta cuando termine.",
+            skin,
+            "default"
+        ).apply {
+            wrap = true
+            setAlignment(Align.center)
+        }
+        dialog.contentTable.add(messageLabel).width(420f)
+        dialog.buttonTable.padTop(8f).defaults().height(46f).minWidth(160f).pad(6f)
+        dialog.button("Cancelar", false, skin.get("chip", TextButton.TextButtonStyle::class.java))
+        dialog.button("Sí, abandonar", true, skin.get("danger", TextButton.TextButtonStyle::class.java))
+        dialog.show(stage)
     }
 
     private fun showTemporaryFeedback(message: String) {

@@ -14,6 +14,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.SelectBox
 import com.badlogic.gdx.scenes.scene2d.ui.Skin
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
 import com.badlogic.gdx.scenes.scene2d.ui.TextField
+import com.badlogic.gdx.scenes.scene2d.ui.Window
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable
 import com.badlogic.gdx.utils.Disposable
@@ -114,6 +115,12 @@ class UiSkinFactory : Disposable {
             this.listStyle = listStyle
         }
         skin.add("default", selectBoxStyle)
+
+        // Window / Dialog style
+        val windowStyle = Window.WindowStyle(subtitleFont, COLOR_ACCENT_GOLD, cardBg).apply {
+            stageBackground = overlayBg
+        }
+        skin.add("default", windowStyle)
 
         return skin
     }

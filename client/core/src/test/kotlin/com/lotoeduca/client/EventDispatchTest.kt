@@ -11,6 +11,7 @@ import com.lotoeduca.client.model.RoomStateDto
 import com.lotoeduca.client.network.GameEventListener
 import com.lotoeduca.client.network.LotoEducaSocketClient
 import com.lotoeduca.client.network.NetworkConfig
+import com.lotoeduca.client.network.StompCodec
 import com.lotoeduca.client.network.UiThreadDispatcher
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -173,7 +174,7 @@ class EventDispatchTest {
     }
 
     @Test
-    fun `should dispatch GAME_OVER via UiThreadDispatcher`() {
+    fun `should dispatch GAME_OVER with standings via UiThreadDispatcher`() {
         val raw = stompMessage(
             """
             {
@@ -183,7 +184,12 @@ class EventDispatchTest {
                 "reason": "WINNER_FOUND",
                 "winnerId": "p-1",
                 "winnerName": "Carlos",
-                "winningLine": [0, 5, 10, 15]
+                "winningLine": [0, 5, 10, 15],
+                "standings": [
+                  { "playerId": "p-1", "playerName": "Carlos", "markedCount": 4, "outcome": "WINNER" },
+                  { "playerId": "p-2", "playerName": "Ana", "markedCount": 2, "outcome": "LOST" },
+                  { "playerId": "p-3", "playerName": "Luis", "markedCount": 1, "outcome": "ABANDONED" }
+                ]
               }
             }
             """.trimIndent()
@@ -198,6 +204,36 @@ class EventDispatchTest {
         assertEquals("p-1", result.winnerId)
         assertEquals("Carlos", result.winnerName)
         assertEquals(listOf(0, 5, 10, 15), result.winningLine)
+        assertEquals(3, result.standings.size)
+        assertEquals("WINNER", result.standings[0].outcome)
+        assertEquals("LOST", result.standings[1].outcome)
+        assertEquals("ABANDONED", result.standings[2].outcome)
+        assertEquals("Luis", result.standings[2].playerName)
+    }
+
+    @Test
+    fun `leaveRoom should send leave command and immediately UNSUBSCRIBE active room topic`() {
+        val sentFrames = mutableListOf<String>()
+        socketClient.testFrameSender = { sentFrames.add(it) }
+
+        socketClient.subscribeToRoom("a7k9m2")
+        assertEquals(1, sentFrames.size)
+        val subFrame = StompCodec.decode(sentFrames[0])!!
+        assertEquals("SUBSCRIBE", subFrame.command)
+        assertEquals("/topic/room/A7K9M2", subFrame.headers["destination"])
+        val subId = subFrame.headers["id"]
+        assertNotNull(subId)
+
+        socketClient.leaveRoom("a7k9m2")
+
+        assertEquals(3, sentFrames.size)
+        val leaveFrame = StompCodec.decode(sentFrames[1])!!
+        assertEquals("SEND", leaveFrame.command)
+        assertEquals("/app/room/A7K9M2/leave", leaveFrame.headers["destination"])
+
+        val unsubFrame = StompCodec.decode(sentFrames[2])!!
+        assertEquals("UNSUBSCRIBE", unsubFrame.command)
+        assertEquals(subId, unsubFrame.headers["id"])
     }
 
     @Test

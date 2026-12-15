@@ -15,4 +15,6 @@ public interface RoomRepository {
     boolean existsByCode(String roomCode);
 
     void deleteByCode(String roomCode);
+
+    void unbindSession(String sessionId);
 }

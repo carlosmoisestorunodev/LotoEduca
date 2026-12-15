@@ -37,6 +37,7 @@ public class GameRoom {
     private final Set<Integer> calledCardIds;
     private int nextCardIndex;
     private final Map<String, Board4x4> playerBoards;
+    private final List<PlayerMatchRecord> abandonedPlayers;
 
     public GameRoom(String roomCode, String deckId, Integer intervalSeconds, Player host) {
         if (!RoomCodeGenerator.isValid(roomCode)) {
@@ -64,6 +65,7 @@ public class GameRoom {
         this.calledCardIds = new HashSet<>();
         this.nextCardIndex = 0;
         this.playerBoards = new LinkedHashMap<>();
+        this.abandonedPlayers = new ArrayList<>();
     }
 
     public <T> T withLock(Supplier<T> action) {
@@ -90,6 +92,12 @@ public class GameRoom {
         Objects.requireNonNull(player, "player must not be null");
         lock.lock();
         try {
+            if (status == RoomStatus.PLAYING || status == RoomStatus.COUNTDOWN) {
+                throw new RoomDomainException(
+                        RoomErrorCode.GAME_IN_PROGRESS,
+                        "La partida está en curso. Espera a que termine para unirte nuevamente."
+                );
+            }
             if (status != RoomStatus.WAITING_FOR_PLAYERS) {
                 throw new RoomDomainException(
                         RoomErrorCode.ROOM_NOT_ACCEPTING_PLAYERS,
@@ -211,6 +219,7 @@ public class GameRoom {
             this.calledCardIds.clear();
             this.nextCardIndex = 0;
             this.playerBoards.clear();
+            this.abandonedPlayers.clear();
 
             Map<String, Board4x4> boardsBySessionId = new LinkedHashMap<>();
             for (Player player : players) {
@@ -458,11 +467,130 @@ public class GameRoom {
         }
     }
 
+    public LeaveRoomResult leaveRoom(String sessionId) {
+        lock.lock();
+        try {
+            if (sessionId == null || sessionId.isBlank()) {
+                throw new RoomDomainException(
+                        RoomErrorCode.PLAYER_NOT_IN_ROOM,
+                        "El jugador no pertenece a esta sala."
+                );
+            }
+
+            Player removedPlayer = null;
+            for (int i = 0; i < players.size(); i++) {
+                if (players.get(i).getSessionId().equals(sessionId)) {
+                    removedPlayer = players.remove(i);
+                    break;
+                }
+            }
+            if (removedPlayer == null) {
+                throw new RoomDomainException(
+                        RoomErrorCode.PLAYER_NOT_IN_ROOM,
+                        "El jugador no pertenece a esta sala."
+                );
+            }
+
+            playerBoards.remove(removedPlayer.getPlayerId());
+
+            RoomStatus previousStatus = this.status;
+            if (previousStatus == RoomStatus.PLAYING) {
+                abandonedPlayers.add(new PlayerMatchRecord(
+                        removedPlayer.getPlayerId(),
+                        removedPlayer.getName(),
+                        removedPlayer.getMarkedCount(),
+                        PlayerOutcome.ABANDONED
+                ));
+            }
+
+            boolean hostMigrated = false;
+            if (removedPlayer.isHost() && !players.isEmpty()) {
+                players.getFirst().setHost(true);
+                hostMigrated = true;
+            }
+
+            boolean shouldCancelScheduler = false;
+            boolean opponentAbandonedWin = false;
+            String winnerId = null;
+            String winnerName = null;
+            List<PlayerMatchRecord> standings = List.of();
+
+            if (players.isEmpty()) {
+                this.status = RoomStatus.CLOSED;
+                shouldCancelScheduler = (previousStatus == RoomStatus.PLAYING || previousStatus == RoomStatus.COUNTDOWN);
+            } else {
+                switch (previousStatus) {
+                    case PLAYING -> {
+                        if (players.size() == 1) {
+                            this.status = RoomStatus.FINISHED;
+                            shouldCancelScheduler = true;
+                            opponentAbandonedWin = true;
+                            Player soleWinner = players.getFirst();
+                            winnerId = soleWinner.getPlayerId();
+                            winnerName = soleWinner.getName();
+                            standings = buildStandingsInternal(winnerId);
+                        }
+                    }
+                    case COUNTDOWN -> {
+                        if (players.size() < MIN_PLAYERS_TO_START) {
+                            this.status = RoomStatus.WAITING_FOR_PLAYERS;
+                            shouldCancelScheduler = true;
+                            clearActiveGameState();
+                        }
+                    }
+                    case WAITING_FOR_PLAYERS, FINISHED, CLOSED -> {
+                        // Keep current status
+                    }
+                }
+            }
+
+            return new LeaveRoomResult(
+                    previousStatus,
+                    this.status,
+                    hostMigrated,
+                    shouldCancelScheduler,
+                    opponentAbandonedWin,
+                    winnerId,
+                    winnerName,
+                    standings
+            );
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public List<PlayerMatchRecord> buildStandings(String winnerId) {
+        lock.lock();
+        try {
+            return buildStandingsInternal(winnerId);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private List<PlayerMatchRecord> buildStandingsInternal(String winnerId) {
+        List<PlayerMatchRecord> records = new ArrayList<>(players.size() + abandonedPlayers.size());
+        for (Player player : players) {
+            PlayerOutcome outcome = (winnerId != null && winnerId.equals(player.getPlayerId()))
+                    ? PlayerOutcome.WINNER
+                    : PlayerOutcome.LOST;
+            records.add(new PlayerMatchRecord(
+                    player.getPlayerId(),
+                    player.getName(),
+                    player.getMarkedCount(),
+                    outcome
+            ));
+        }
+        records.addAll(abandonedPlayers);
+        return List.copyOf(records);
+    }
+
     private void clearActiveGameState() {
         this.shuffledDeck = List.of();
         this.calledCardIds.clear();
         this.nextCardIndex = 0;
         this.playerBoards.clear();
+        this.abandonedPlayers.clear();
         for (Player player : players) {
             player.resetMarkedCount();
         }

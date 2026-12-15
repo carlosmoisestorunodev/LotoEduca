@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener
 import com.badlogic.gdx.utils.Align
 import com.lotoeduca.client.LotoEducaGame
 import com.lotoeduca.client.model.GameOverDto
+import com.lotoeduca.client.model.PlayerMatchRecordDto
 import com.lotoeduca.client.model.RoomStateDto
 
 class ResultScreen(
@@ -37,18 +38,24 @@ class ResultScreen(
             pad(24f, 18f, 24f, 18f)
         }
 
-        val isLocalWinner = gameOver.reason == "WINNER_FOUND" &&
+        val hasWinner = gameOver.reason == "WINNER_FOUND" || gameOver.reason == "OPPONENT_ABANDONED"
+        val isLocalWinner = hasWinner &&
             !localPlayerId.isNullOrBlank() &&
             gameOver.winnerId == localPlayerId
 
         val outcomeTitle = when (gameOver.reason) {
             "WINNER_FOUND" -> "¡Lotería! Ganó ${gameOver.winnerName ?: "Jugador"}"
+            "OPPONENT_ABANDONED" -> "¡Victoria por abandono! Ganó ${gameOver.winnerName ?: "Jugador"}"
             "DECK_EXHAUSTED" -> "Mazo agotado — Empate técnico"
             "INSUFFICIENT_PLAYERS" -> "Partida finalizada por falta de jugadores"
             else -> "Fin de la partida"
         }
 
         val outcomeSubtitle = when {
+            gameOver.reason == "OPPONENT_ABANDONED" && isLocalWinner ->
+                "Tu oponente abandonó la partida. ¡Ganaste por abandono!"
+            gameOver.reason == "OPPONENT_ABANDONED" ->
+                "La partida finalizó por abandono."
             isLocalWinner -> "¡Felicidades, completaste 4 en línea!"
             gameOver.reason == "WINNER_FOUND" -> "¡Buen intento! Sigue practicando."
             gameOver.reason == "DECK_EXHAUSTED" -> "Se cantaron las 54 cartas sin completar 4 en línea."
@@ -71,29 +78,49 @@ class ResultScreen(
 
         root.add(headerCard).growX().padTop(20f).padBottom(20f).row()
 
-        // Player Summary Card
+        // Player Standings / History Card
         val summaryCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
-        summaryCard.add(Label("Resumen de Jugadores", skin, "subtitle")).left().padBottom(12f).row()
+        summaryCard.add(Label("Historial de la Ronda", skin, "subtitle")).left().padBottom(12f).row()
 
-        val sortedPlayers = roomState.players.sortedByDescending { it.markedCount }
-        for (player in sortedPlayers) {
+        val standings: List<PlayerMatchRecordDto> = if (gameOver.standings.isNotEmpty()) {
+            gameOver.standings
+        } else {
+            roomState.players.map { player ->
+                val outcome = if (hasWinner && player.playerId == gameOver.winnerId) "WINNER" else "LOST"
+                PlayerMatchRecordDto(
+                    playerId = player.playerId,
+                    playerName = player.name,
+                    markedCount = player.markedCount,
+                    outcome = outcome
+                )
+            }
+        }
+
+        for (record in standings) {
             val row = Table(skin).apply {
                 background = skin.getDrawable("panel-bg")
                 pad(10f, 14f, 10f, 14f)
             }
-            val isLocal = player.playerId == localPlayerId
-            val isWinner = gameOver.reason == "WINNER_FOUND" && player.playerId == gameOver.winnerId
-            val nameText = buildString {
-                append(player.name)
-                if (isLocal) append(" (Tú)")
-                if (isWinner) append(" [Ganador]")
+            val isLocal = record.playerId == localPlayerId
+            val displayName = if (isLocal) "${record.playerName} (Tú)" else record.playerName
+            val outcomeLabel = when (record.outcome) {
+                "WINNER" -> "Ganador"
+                "ABANDONED" -> "Abandonó - Derrota"
+                else -> "Completado"
             }
-            val nameStyle = if (isWinner) "host-badge" else "default"
-            row.add(Label(nameText, skin, nameStyle)).left().expandX()
-            row.add(Label("${player.markedCount} marcadas", skin, "muted")).right()
+            val outcomeStyle = when (record.outcome) {
+                "WINNER" -> "host-badge"
+                "ABANDONED" -> "error"
+                else -> "muted"
+            }
+
+            row.add(Label(displayName, skin, if (record.outcome == "WINNER") "host-badge" else "default"))
+                .left().expandX()
+            row.add(Label("${record.markedCount}/4", skin, "muted")).padRight(10f)
+            row.add(Label(outcomeLabel, skin, outcomeStyle)).right()
             summaryCard.add(row).growX().padBottom(8f).row()
         }
 

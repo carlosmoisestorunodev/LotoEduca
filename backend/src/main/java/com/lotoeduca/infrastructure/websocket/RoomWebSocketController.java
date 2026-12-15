@@ -10,6 +10,7 @@ import com.lotoeduca.application.dto.WsEvent;
 import com.lotoeduca.application.dto.WsEventType;
 import com.lotoeduca.application.usecase.CreateRoomUseCase;
 import com.lotoeduca.application.usecase.JoinRoomUseCase;
+import com.lotoeduca.application.usecase.LeaveRoomUseCase;
 import com.lotoeduca.application.usecase.MarkCellUseCase;
 import com.lotoeduca.application.usecase.RequestRematchUseCase;
 import com.lotoeduca.application.usecase.StartGameUseCase;
@@ -34,6 +35,7 @@ public class RoomWebSocketController {
     private final StartGameUseCase startGameUseCase;
     private final MarkCellUseCase markCellUseCase;
     private final RequestRematchUseCase requestRematchUseCase;
+    private final LeaveRoomUseCase leaveRoomUseCase;
     private final EventPublisher eventPublisher;
 
     public RoomWebSocketController(
@@ -43,6 +45,7 @@ public class RoomWebSocketController {
             StartGameUseCase startGameUseCase,
             MarkCellUseCase markCellUseCase,
             RequestRematchUseCase requestRematchUseCase,
+            LeaveRoomUseCase leaveRoomUseCase,
             EventPublisher eventPublisher
     ) {
         this.createRoomUseCase = createRoomUseCase;
@@ -51,6 +54,7 @@ public class RoomWebSocketController {
         this.startGameUseCase = startGameUseCase;
         this.markCellUseCase = markCellUseCase;
         this.requestRematchUseCase = requestRematchUseCase;
+        this.leaveRoomUseCase = leaveRoomUseCase;
         this.eventPublisher = eventPublisher;
     }
 
@@ -111,6 +115,15 @@ public class RoomWebSocketController {
     ) {
         String sessionId = requireSessionId(headerAccessor);
         requestRematchUseCase.execute(roomCode, sessionId);
+    }
+
+    @MessageMapping("/room/{roomCode}/leave")
+    public void leaveRoom(
+            @DestinationVariable String roomCode,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        leaveRoomUseCase.execute(roomCode, sessionId);
     }
 
     @MessageExceptionHandler(RoomDomainException.class)

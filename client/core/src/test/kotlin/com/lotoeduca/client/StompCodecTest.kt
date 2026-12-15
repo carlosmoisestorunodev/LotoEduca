@@ -80,4 +80,15 @@ class StompCodecTest {
         assertNull(StompCodec.decode(""))
         assertNull(StompCodec.decode("\u0000"))
     }
+
+    @Test
+    fun `should encode and decode UNSUBSCRIBE frame`() {
+        val raw = StompCodec.encode(StompCodec.unsubscribe("sub-room-1"))
+        assertTrue(raw.endsWith("\u0000"))
+
+        val decoded = StompCodec.decode(raw)
+        assertNotNull(decoded)
+        assertEquals("UNSUBSCRIBE", decoded!!.command)
+        assertEquals("sub-room-1", decoded.headers["id"])
+    }
 }

@@ -140,7 +140,7 @@ class GameRoomTest {
                 () -> room.addPlayer(new Player("p-3", "sess-3", "Luis", false))
         );
 
-        assertEquals(RoomErrorCode.ROOM_NOT_ACCEPTING_PLAYERS, ex.getErrorCode());
+        assertEquals(RoomErrorCode.GAME_IN_PROGRESS, ex.getErrorCode());
     }
 
     @Test

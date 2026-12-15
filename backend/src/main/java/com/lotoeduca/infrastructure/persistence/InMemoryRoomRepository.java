@@ -90,6 +90,14 @@ public class InMemoryRoomRepository implements RoomRepository {
         sessionToRoomCode.entrySet().removeIf(entry -> code.equals(entry.getValue()));
     }
 
+    @Override
+    public void unbindSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        sessionToRoomCode.remove(sessionId);
+    }
+
     private static String normalize(String roomCode) {
         return roomCode.trim().toUpperCase(Locale.ROOT);
     }

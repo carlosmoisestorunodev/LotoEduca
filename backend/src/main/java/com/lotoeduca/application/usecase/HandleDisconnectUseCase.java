@@ -55,7 +55,7 @@ public class HandleDisconnectUseCase {
                 if (result.insufficientPlayersGameOver()) {
                     eventPublisher.publishToRoom(
                             roomCode,
-                            WsEvent.of(WsEventType.GAME_OVER, GameOverPayload.insufficientPlayers())
+                            WsEvent.of(WsEventType.GAME_OVER, GameOverPayload.insufficientPlayers(room.buildStandings(null)))
                     );
                 } else if (result.newStatus() == RoomStatus.WAITING_FOR_PLAYERS
                         || result.newStatus() == RoomStatus.PLAYING) {

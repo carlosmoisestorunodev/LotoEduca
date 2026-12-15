@@ -16,7 +16,9 @@ import java.util.Locale
 
 class HomeScreen(
     game: LotoEducaGame,
-    initialPlayerName: String = ""
+    initialPlayerName: String = "",
+    private val statusBanner: String? = null,
+    private val prefillRoomCode: String? = null
 ) : BaseScreen(game) {
 
     private lateinit var connectionLabel: Label
@@ -72,7 +74,20 @@ class HomeScreen(
 
         root.add(titleLabel).growX().padTop(16f).row()
         root.add(subtitleLabel).growX().padTop(4f).row()
-        root.add(statusRow).padTop(12f).padBottom(24f).row()
+        root.add(statusRow).padTop(12f).padBottom(18f).row()
+
+        if (!statusBanner.isNullOrBlank()) {
+            val bannerCard = Table(skin).apply {
+                background = skin.getDrawable("banner-bg")
+                pad(12f, 14f, 12f, 14f)
+            }
+            val bannerLabel = Label(statusBanner, skin, "host-badge").apply {
+                wrap = true
+                setAlignment(Align.center)
+            }
+            bannerCard.add(bannerLabel).growX()
+            root.add(bannerCard).growX().padBottom(16f).row()
+        }
 
         // Player Name Card
         val nameCard = Table(skin).apply {
@@ -115,7 +130,8 @@ class HomeScreen(
             pad(18f)
         }
         val joinHeading = Label("Unirse con Código", skin, "subtitle")
-        roomCodeField = TextField("", skin).apply {
+        val initialCode = prefillRoomCode?.trim()?.uppercase(Locale.ROOT).orEmpty()
+        roomCodeField = TextField(initialCode, skin).apply {
             messageText = "Código de 6 caracteres"
             maxLength = HomeInputValidator.ROOM_CODE_LENGTH
             setTextFieldListener { textField, _ ->
@@ -222,6 +238,9 @@ class HomeScreen(
         val message = when (error.code) {
             "ROOM_NOT_FOUND" -> "No se encontró ninguna sala con ese código."
             "ROOM_FULL" -> "La sala está llena (máximo 4 jugadores)."
+            "GAME_IN_PROGRESS" -> error.message.ifBlank {
+                "La partida está en curso. Espera a que termine para unirte nuevamente."
+            }
             else -> error.message.ifBlank { "Error: ${error.code}" }
         }
         showError(message)
