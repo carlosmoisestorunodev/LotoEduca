@@ -56,14 +56,14 @@ class LobbyScreen(
     }
 
     private fun buildUi() {
-        val root = Table().apply {
+        val root = Table(skin).apply {
             setFillParent(true)
             pad(24f)
             top()
         }
 
         // Room Code Card
-        val codeCard = Table().apply {
+        val codeCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
@@ -94,12 +94,12 @@ class LobbyScreen(
         root.add(codeCard).growX().padBottom(16f).row()
 
         // Players Card
-        val playersCard = Table().apply {
+        val playersCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
         playersHeadingLabel = Label(viewState.playerCountLabel(), skin, "subtitle")
-        playersListTable = Table().apply {
+        playersListTable = Table(skin).apply {
             top().left()
         }
         playersCard.add(playersHeadingLabel).left().padBottom(10f).row()
@@ -107,7 +107,7 @@ class LobbyScreen(
         root.add(playersCard).growX().padBottom(16f).row()
 
         // Configuration Card
-        val configCard = Table().apply {
+        val configCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
@@ -115,7 +115,7 @@ class LobbyScreen(
         configCard.add(configHeading).left().padBottom(12f).row()
 
         // Host editable controls
-        hostConfigContainer = Table()
+        hostConfigContainer = Table(skin)
         val deckLabels = GdxArray<String>().apply {
             LobbyViewState.DECK_OPTIONS.forEach { add(it.label) }
         }
@@ -137,7 +137,7 @@ class LobbyScreen(
             })
         }
 
-        val intervalRow = Table()
+        val intervalRow = Table(skin)
         LobbyViewState.INTERVAL_OPTIONS.forEach { seconds ->
             val btn = TextButton("${seconds}s", skin, "chip").apply {
                 addListener(object : ChangeListener() {
@@ -164,7 +164,7 @@ class LobbyScreen(
         hostConfigContainer.add(intervalRow).growX().row()
 
         // Guest read-only controls
-        guestConfigContainer = Table()
+        guestConfigContainer = Table(skin)
         guestDeckValueLabel = Label("", skin, "default")
         guestIntervalValueLabel = Label("", skin, "default")
         guestConfigContainer.add(Label("Temática:", skin, "muted")).left().padRight(8f)
@@ -207,7 +207,7 @@ class LobbyScreen(
         stage.addActor(root)
 
         // Countdown Overlay (ready for LOT-11 GameScreen transition)
-        countdownOverlay = Table().apply {
+        countdownOverlay = Table(skin).apply {
             setFillParent(true)
             background = skin.getDrawable("overlay-bg")
             isVisible = false
@@ -230,7 +230,7 @@ class LobbyScreen(
             playersListTable.clearChildren()
             val localPlayer = viewState.localPlayer()
             for (player in state.players) {
-                val row = Table().apply {
+                val row = Table(skin).apply {
                     background = skin.getDrawable("panel-bg")
                     pad(10f, 14f, 10f, 14f)
                 }

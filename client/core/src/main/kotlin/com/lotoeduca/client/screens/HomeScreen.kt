@@ -35,7 +35,7 @@ class HomeScreen(
     }
 
     private fun buildUi(initialPlayerName: String) {
-        val root = Table().apply {
+        val root = Table(skin).apply {
             setFillParent(true)
             pad(28f)
             top()
@@ -65,7 +65,7 @@ class HomeScreen(
             })
         }
 
-        val statusRow = Table().apply {
+        val statusRow = Table(skin).apply {
             add(connectionLabel).padRight(10f)
             add(retryButton).height(34f)
         }
@@ -75,7 +75,7 @@ class HomeScreen(
         root.add(statusRow).padTop(12f).padBottom(24f).row()
 
         // Player Name Card
-        val nameCard = Table().apply {
+        val nameCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
@@ -89,7 +89,7 @@ class HomeScreen(
         root.add(nameCard).growX().padBottom(18f).row()
 
         // Create Room Card
-        val createCard = Table().apply {
+        val createCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
@@ -110,7 +110,7 @@ class HomeScreen(
         root.add(createCard).growX().padBottom(18f).row()
 
         // Join Room Card
-        val joinCard = Table().apply {
+        val joinCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
             pad(18f)
         }
