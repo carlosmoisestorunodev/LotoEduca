@@ -3,7 +3,7 @@
 [![Backend CI](https://img.shields.io/badge/Backend_CI-Passing-brightgreen?style=flat-square&logo=githubactions)](./.github/workflows/backend-ci.yml)
 [![Client CI](https://img.shields.io/badge/libGDX_Client-Passing-brightgreen?style=flat-square&logo=githubactions)](./.github/workflows/client-ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square&logo=openjdk)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-6DB33F?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.x-6DB33F?style=flat-square&logo=springboot)](https://spring.io/projects/spring-boot)
 [![libGDX](https://img.shields.io/badge/libGDX-Android-E74A45?style=flat-square)](https://libgdx.com/)
 
 Juego multijugador en tiempo real para Android inspirado en la lotería mexicana, diseñado con una arquitectura **Server-Authoritative** y contenido educativo **Data-Driven**.
@@ -58,7 +58,7 @@ Este proyecto fue desarrollado aplicando un flujo de trabajo moderno donde el **
 | Capa | Tecnologías |
 | :--- | :--- |
 | **Backend** | Java 21, Spring Boot 3, Spring WebSocket (STOMP), Gradle (Kotlin DSL) |
-| **Cliente Móvil** | Android, libGDX, Scene2D, Cliente STOMP asíncrono, Gradle |
+| **Cliente Móvil** | Android, Kotlin, libGDX, Scene2D, OkHttp (STOMP 1.2), Gradle |
 | **Datos (Data-Driven)** | JSON + JSON Schema (54 cartas por temática) |
 | **Testing & QA** | JUnit 5, Mockito, Spring Boot Test (`WebSocketStompClient` E2E) |
 | **DevOps & Docs** | Docker, Docker Compose, GitHub Actions (CI), Mermaid.js, Conventional Commits |
@@ -116,16 +116,16 @@ Tests de integración E2E simulando múltiples clientes STOMP conectándose a un
 
 [x] Contratos WebSocket y Esquema Data-Driven (54 cartas)
 
-[ ] Motor de salas multijugador y Scheduler no bloqueante
+[x] Motor de salas multijugador y Scheduler no bloqueante
 
-[ ] Cliente Android libGDX con tablero interactivo 4x4
+[x] Cliente Android libGDX con tablero interactivo 4x4
 
 [ ] Persistencia distribuida con Redis Pub/Sub para escalado horizontal
 
 👤 Autor
-[Tu Nombre] — Senior Software Engineer
+Ing. carlos Moises Toruño — Senior Software Engineer
 
-LinkedIn · Portafolio
+LinkedIn: www.linkedin.com/in/carlosmoisestoruno · Portafolio
 
 
 <ElicitationsGroup message="Para cerrar la fase de diseño (Epic 1) y dejar todo listo para programar con tus agentes:">

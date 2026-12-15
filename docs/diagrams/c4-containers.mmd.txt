@@ -5,7 +5,7 @@ C4Container
     Person(player, "Jugador (2-4)", "Se une con código de sala y marca su tablero 4x4 en tiempo real.")
 
     System_Boundary(client_boundary, "Cliente Móvil (Android)") {
-        Container(libgdx_app, "App Android (libGDX)", "Java / Gradle / Scene2D", "Renderiza Lobby y tablero 4x4 en hilo OpenGL. Recibe eventos vía STOMP y actualiza UI con Gdx.app.postRunnable().")
+        Container(libgdx_app, "App Android (libGDX)", "Kotlin / Gradle / Scene2D", "Renderiza Lobby y tablero 4x4 en hilo OpenGL. Recibe eventos vía STOMP y actualiza UI con Gdx.app.postRunnable().")
     }
 
     System_Boundary(backend_boundary, "Backend Server-Authoritative") {
