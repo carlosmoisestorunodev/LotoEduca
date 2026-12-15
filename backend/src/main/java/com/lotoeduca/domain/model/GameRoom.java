@@ -1,12 +1,22 @@
 package com.lotoeduca.domain.model;
 
 import com.lotoeduca.domain.exception.RoomDomainException;
+import com.lotoeduca.domain.service.BoardGenerator;
+import com.lotoeduca.domain.service.WinConditionValidator;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 public class GameRoom {
 
@@ -22,6 +32,12 @@ public class GameRoom {
     private int intervalSeconds;
     private final List<Player> players;
     private final ReentrantLock lock;
+
+    // Active game state
+    private List<Card> shuffledDeck;
+    private final Set<Integer> calledCardIds;
+    private int nextCardIndex;
+    private final Map<String, Board4x4> playerBoards;
 
     public GameRoom(String roomCode, String deckId, Integer intervalSeconds, Player host) {
         if (!RoomCodeGenerator.isValid(roomCode)) {
@@ -44,6 +60,11 @@ public class GameRoom {
         this.players = new ArrayList<>(MAX_PLAYERS);
         this.players.add(host);
         this.lock = new ReentrantLock();
+
+        this.shuffledDeck = List.of();
+        this.calledCardIds = new HashSet<>();
+        this.nextCardIndex = 0;
+        this.playerBoards = new LinkedHashMap<>();
     }
 
     public <T> T withLock(Supplier<T> action) {
@@ -113,7 +134,6 @@ public class GameRoom {
                 );
             }
 
-            // Validate both fields before applying any mutation
             String validatedDeckId = null;
             if (newDeckId != null) {
                 validateDeckId(newDeckId);
@@ -142,6 +162,187 @@ public class GameRoom {
                     && players.size() >= MIN_PLAYERS_TO_START
                     && players.size() <= MAX_PLAYERS
                     && isHostInternal(requestingSessionId);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public Map<String, Board4x4> startCountdown(
+            String requestingSessionId,
+            Deck deck,
+            BoardGenerator boardGenerator
+    ) {
+        return startCountdown(requestingSessionId, deck, boardGenerator, new SecureRandom());
+    }
+
+    public Map<String, Board4x4> startCountdown(
+            String requestingSessionId,
+            Deck deck,
+            BoardGenerator boardGenerator,
+            RandomGenerator randomGenerator
+    ) {
+        Objects.requireNonNull(deck, "deck must not be null");
+        Objects.requireNonNull(boardGenerator, "boardGenerator must not be null");
+        Objects.requireNonNull(randomGenerator, "randomGenerator must not be null");
+
+        lock.lock();
+        try {
+            if (!isHostInternal(requestingSessionId)) {
+                throw new RoomDomainException(
+                        RoomErrorCode.NOT_HOST,
+                        "Solo el anfitrión puede iniciar la partida."
+                );
+            }
+            if (status != RoomStatus.WAITING_FOR_PLAYERS) {
+                throw new RoomDomainException(
+                        RoomErrorCode.ROOM_NOT_WAITING,
+                        "La partida solo puede iniciarse desde el estado WAITING_FOR_PLAYERS (actual: " + status + ")."
+                );
+            }
+            if (players.size() < MIN_PLAYERS_TO_START) {
+                throw new RoomDomainException(
+                        RoomErrorCode.NOT_ENOUGH_PLAYERS,
+                        "Se necesitan al menos " + MIN_PLAYERS_TO_START + " jugadores para iniciar la partida."
+                );
+            }
+
+            List<Card> deckCopy = new ArrayList<>(deck.cards());
+            Collections.shuffle(deckCopy, randomGenerator);
+            this.shuffledDeck = List.copyOf(deckCopy);
+            this.calledCardIds.clear();
+            this.nextCardIndex = 0;
+            this.playerBoards.clear();
+
+            Map<String, Board4x4> boardsBySessionId = new LinkedHashMap<>();
+            for (Player player : players) {
+                player.resetMarkedCount();
+                Board4x4 board = boardGenerator.generate(deck);
+                this.playerBoards.put(player.getPlayerId(), board);
+                boardsBySessionId.put(player.getSessionId(), board);
+            }
+
+            this.status = RoomStatus.COUNTDOWN;
+            return Map.copyOf(boardsBySessionId);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public boolean startPlaying() {
+        lock.lock();
+        try {
+            if (status != RoomStatus.COUNTDOWN || players.size() < MIN_PLAYERS_TO_START) {
+                return false;
+            }
+            this.status = RoomStatus.PLAYING;
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public DrawCardResult drawNextCard() {
+        lock.lock();
+        try {
+            if (status != RoomStatus.PLAYING) {
+                return DrawCardResult.notPlaying();
+            }
+            if (nextCardIndex >= shuffledDeck.size()) {
+                this.status = RoomStatus.FINISHED;
+                return DrawCardResult.deckExhausted();
+            }
+
+            Card nextCard = shuffledDeck.get(nextCardIndex);
+            nextCardIndex++;
+            calledCardIds.add(nextCard.id());
+
+            DrawnCard drawn = new DrawnCard(
+                    nextCard,
+                    nextCardIndex,
+                    shuffledDeck.size(),
+                    intervalSeconds * 1000L
+            );
+            return DrawCardResult.cardDrawn(drawn);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public MarkCellResult markCell(
+            String sessionId,
+            int cellIndex,
+            WinConditionValidator winConditionValidator
+    ) {
+        Objects.requireNonNull(winConditionValidator, "winConditionValidator must not be null");
+        lock.lock();
+        try {
+            if (status != RoomStatus.PLAYING) {
+                throw new RoomDomainException(
+                        RoomErrorCode.GAME_NOT_PLAYING,
+                        "No se pueden marcar celdas cuando la sala no está en curso (estado actual: " + status + ")."
+                );
+            }
+            if (cellIndex < 0 || cellIndex >= Board4x4.TOTAL_CELLS) {
+                throw new RoomDomainException(
+                        RoomErrorCode.INVALID_CELL_INDEX,
+                        "El índice de celda debe estar entre 0 y 15 (recibido: " + cellIndex + ")."
+                );
+            }
+
+            Player player = players.stream()
+                    .filter(p -> p.getSessionId().equals(sessionId))
+                    .findFirst()
+                    .orElseThrow(() -> new RoomDomainException(
+                            RoomErrorCode.PLAYER_NOT_IN_ROOM,
+                            "El jugador no pertenece a esta sala."
+                    ));
+
+            Board4x4 board = playerBoards.get(player.getPlayerId());
+            if (board == null) {
+                throw new RoomDomainException(
+                        RoomErrorCode.BOARD_NOT_FOUND,
+                        "No se encontró un tablero asignado para el jugador."
+                );
+            }
+
+            BoardCell cell = board.getCell(cellIndex);
+            if (cell.isMarked()) {
+                throw new RoomDomainException(
+                        RoomErrorCode.CELL_ALREADY_MARKED,
+                        "La celda " + cellIndex + " ya fue marcada previamente."
+                );
+            }
+            if (!calledCardIds.contains(cell.getCardId())) {
+                throw new RoomDomainException(
+                        RoomErrorCode.CARD_NOT_CALLED,
+                        "La carta de la celda " + cellIndex + " aún no ha sido cantada."
+                );
+            }
+
+            cell.mark();
+            player.incrementMarkedCount();
+
+            Optional<List<Integer>> winningLine = winConditionValidator.findWinningLine(board);
+            if (winningLine.isPresent()) {
+                this.status = RoomStatus.FINISHED;
+            }
+
+            return new MarkCellResult(
+                    player.getPlayerId(),
+                    player.getName(),
+                    cellIndex,
+                    player.getMarkedCount(),
+                    winningLine.orElse(null)
+            );
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void finishGame() {
+        lock.lock();
+        try {
+            this.status = RoomStatus.FINISHED;
         } finally {
             lock.unlock();
         }
@@ -233,6 +434,33 @@ public class GameRoom {
         lock.lock();
         try {
             return List.copyOf(players);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public Set<Integer> getCalledCardIds() {
+        lock.lock();
+        try {
+            return Set.copyOf(calledCardIds);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public int getNextCardIndex() {
+        lock.lock();
+        try {
+            return nextCardIndex;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public Optional<Board4x4> getPlayerBoard(String playerId) {
+        lock.lock();
+        try {
+            return Optional.ofNullable(playerBoards.get(playerId));
         } finally {
             lock.unlock();
         }

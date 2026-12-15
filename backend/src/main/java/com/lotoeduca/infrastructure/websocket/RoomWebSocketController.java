@@ -3,12 +3,15 @@ package com.lotoeduca.infrastructure.websocket;
 import com.lotoeduca.application.dto.CreateRoomRequest;
 import com.lotoeduca.application.dto.ErrorPayload;
 import com.lotoeduca.application.dto.JoinRoomRequest;
+import com.lotoeduca.application.dto.MarkCellRequest;
 import com.lotoeduca.application.dto.RoomStatePayload;
 import com.lotoeduca.application.dto.UpdateConfigRequest;
 import com.lotoeduca.application.dto.WsEvent;
 import com.lotoeduca.application.dto.WsEventType;
 import com.lotoeduca.application.usecase.CreateRoomUseCase;
 import com.lotoeduca.application.usecase.JoinRoomUseCase;
+import com.lotoeduca.application.usecase.MarkCellUseCase;
+import com.lotoeduca.application.usecase.StartGameUseCase;
 import com.lotoeduca.application.usecase.UpdateRoomConfigUseCase;
 import com.lotoeduca.domain.exception.RoomDomainException;
 import com.lotoeduca.domain.port.EventPublisher;
@@ -27,17 +30,23 @@ public class RoomWebSocketController {
     private final CreateRoomUseCase createRoomUseCase;
     private final JoinRoomUseCase joinRoomUseCase;
     private final UpdateRoomConfigUseCase updateRoomConfigUseCase;
+    private final StartGameUseCase startGameUseCase;
+    private final MarkCellUseCase markCellUseCase;
     private final EventPublisher eventPublisher;
 
     public RoomWebSocketController(
             CreateRoomUseCase createRoomUseCase,
             JoinRoomUseCase joinRoomUseCase,
             UpdateRoomConfigUseCase updateRoomConfigUseCase,
+            StartGameUseCase startGameUseCase,
+            MarkCellUseCase markCellUseCase,
             EventPublisher eventPublisher
     ) {
         this.createRoomUseCase = createRoomUseCase;
         this.joinRoomUseCase = joinRoomUseCase;
         this.updateRoomConfigUseCase = updateRoomConfigUseCase;
+        this.startGameUseCase = startGameUseCase;
+        this.markCellUseCase = markCellUseCase;
         this.eventPublisher = eventPublisher;
     }
 
@@ -70,6 +79,25 @@ public class RoomWebSocketController {
     ) {
         String sessionId = requireSessionId(headerAccessor);
         updateRoomConfigUseCase.execute(roomCode, sessionId, request);
+    }
+
+    @MessageMapping("/room/{roomCode}/start")
+    public void startGame(
+            @DestinationVariable String roomCode,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        startGameUseCase.execute(roomCode, sessionId);
+    }
+
+    @MessageMapping("/room/{roomCode}/mark")
+    public void markCell(
+            @DestinationVariable String roomCode,
+            @Payload MarkCellRequest request,
+            SimpMessageHeaderAccessor headerAccessor
+    ) {
+        String sessionId = requireSessionId(headerAccessor);
+        markCellUseCase.execute(roomCode, sessionId, request);
     }
 
     @MessageExceptionHandler(RoomDomainException.class)
