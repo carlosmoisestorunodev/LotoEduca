@@ -1,6 +1,7 @@
 package com.lotoeduca.client.screens
 
 import com.badlogic.gdx.scenes.scene2d.Actor
+import com.badlogic.gdx.scenes.scene2d.actions.Actions
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
@@ -59,9 +60,7 @@ class HomeScreen(
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
                     clearError()
-                    connectionLabel.setText("Conectando...")
-                    connectionLabel.style = skin.get("muted", Label.LabelStyle::class.java)
-                    retryButton.isVisible = false
+                    syncConnectionUi(connected = false, disconnectedMessage = null)
                     game.socketClient.connect()
                 }
             })
@@ -247,6 +246,7 @@ class HomeScreen(
     }
 
     private fun syncConnectionUi(connected: Boolean, disconnectedMessage: String?) {
+        connectionLabel.clearActions()
         if (connected) {
             connectionLabel.setText("Conectado")
             connectionLabel.style = skin.get("success", Label.LabelStyle::class.java)
@@ -265,6 +265,18 @@ class HomeScreen(
             retryButton.isVisible = false
             createRoomButton.isDisabled = true
             joinRoomButton.isDisabled = true
+            // Progressive message if server is waking up from Cloud Run cold start (min-instances=0)
+            connectionLabel.addAction(
+                Actions.sequence(
+                    Actions.delay(COLD_START_HINT_DELAY_SECONDS),
+                    Actions.run {
+                        if (!game.socketClient.isConnected && !retryButton.isVisible) {
+                            connectionLabel.setText(uiText("Despertando servidor (puede tardar ~5s)..."))
+                            connectionLabel.style = skin.get("host-badge", Label.LabelStyle::class.java)
+                        }
+                    }
+                )
+            )
         }
     }
 
@@ -279,5 +291,6 @@ class HomeScreen(
     companion object {
         private const val DEFAULT_DECK_ID = "math-multiplication"
         private const val DEFAULT_INTERVAL_SECONDS = 5
+        private const val COLD_START_HINT_DELAY_SECONDS = 1.5f
     }
 }

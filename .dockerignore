@@ -1,0 +1,12 @@
+.git/
+.github/
+client/
+**/build/
+.gradle/
+**/.gradle/
+docs/
+*.md
+.idea/
+*.iml
+.vscode/
+.env

@@ -1,12 +1,12 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
     name: lotoeduca-backend
 
 lotoeduca:
-  datasets-path: ../datasets
+  datasets-path: ${LOTOEDUCA_DATASETS_PATH:../datasets}
   room:
     min-players: 2
     max-players: 4

@@ -265,9 +265,9 @@ class LotoEducaSocketClient(
 
         fun defaultOkHttpClient(): OkHttpClient =
             OkHttpClient.Builder()
-                .pingInterval(15, TimeUnit.SECONDS)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.SECONDS)
+                .pingInterval(20, TimeUnit.SECONDS)
                 .build()
     }
 }

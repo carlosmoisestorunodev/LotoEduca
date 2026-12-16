@@ -1,0 +1,18 @@
+services:
+  lotoeduca-backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: lotoeduca-backend
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      LOTOEDUCA_DATASETS_PATH: /app/datasets
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health | grep -q UP || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    restart: unless-stopped

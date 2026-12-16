@@ -35,6 +35,12 @@ android {
     targetSdkVersion 36
     versionCode 1
     versionName "1.0"
+
+    def wsUrl = project.findProperty("lotoeducaWsUrl")?.toString()?.trim() ?: ""
+    resValue "string", "lotoeduca_ws_url", wsUrl
+  }
+  buildFeatures {
+    resValues = true
   }
   compileOptions {
     sourceCompatibility "17"
