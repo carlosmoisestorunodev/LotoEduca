@@ -58,6 +58,15 @@ class GameBoardViewState(
         }
     }
 
+    fun formatPlayerProgress(playerName: String, markedCount: Int): String =
+        "$playerName: $markedCount/$TOTAL_CELLS"
+
+    fun formatDeckProgress(): String {
+        val card = currentCard ?: return "Cantadas: 0/$DEFAULT_TOTAL_CARDS  |  Quedan: $DEFAULT_TOTAL_CARDS"
+        val remaining = (card.totalCards - card.cardNumber).coerceAtLeast(0)
+        return "Cantadas: ${card.cardNumber}/${card.totalCards}  |  Quedan: $remaining"
+    }
+
     fun playersWithFinalProgress(): List<PlayerSummaryDto> =
         players.map { player ->
             player.copy(markedCount = getPlayerMarkedCount(player.playerId))

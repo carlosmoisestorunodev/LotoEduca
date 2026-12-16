@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Interpolation
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.actions.Actions
 import com.badlogic.gdx.scenes.scene2d.actions.SequenceAction
+import com.badlogic.gdx.scenes.scene2d.ui.Container
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -14,6 +15,7 @@ import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.Array as GdxArray
 import com.lotoeduca.client.LotoEducaGame
 import com.lotoeduca.client.model.BoardAssignedDto
+import com.lotoeduca.client.model.CardCalledDto
 import com.lotoeduca.client.model.ErrorDto
 import com.lotoeduca.client.model.GameCountdownDto
 import com.lotoeduca.client.model.RoomStateDto
@@ -33,6 +35,9 @@ class LobbyScreen(
     )
 
     private var isSyncingUi = false
+    private var isCountdownRunning = false
+    private var countdownCompleted = false
+    private var pendingBoard: BoardAssignedDto? = null
 
     private lateinit var voiceToggleButton: TextButton
     private lateinit var sfxToggleButton: TextButton
@@ -53,7 +58,7 @@ class LobbyScreen(
     private lateinit var errorLabel: Label
 
     private lateinit var countdownOverlay: Table
-    private lateinit var countdownPulseContainer: Table
+    private lateinit var countdownContainer: Container<Label>
     private lateinit var countdownLabel: Label
 
     init {
@@ -96,9 +101,9 @@ class LobbyScreen(
         audioBar.add(sfxToggleButton).height(34f)
         root.add(audioBar).growX().padBottom(12f).row()
 
-        // Room Code Card
+        // Room Code Card (Azul Talavera decorative frame)
         val codeCard = Table(skin).apply {
-            background = skin.getDrawable("card-bg")
+            background = skin.getDrawable("hud-bg")
             pad(16f)
         }
         val codeCaption = Label(uiText("CÓDIGO DE SALA"), skin, "muted").apply {
@@ -107,7 +112,7 @@ class LobbyScreen(
         roomCodeLabel = Label(viewState.roomState.roomCode, skin, "code").apply {
             setAlignment(Align.center)
         }
-        copyCodeButton = TextButton(uiText("Copiar Código"), skin, "chip").apply {
+        copyCodeButton = TextButton(uiText("Copiar Código"), skin, "secondary").apply {
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
                     game.audioManager.playClick()
@@ -245,22 +250,25 @@ class LobbyScreen(
 
         stage.addActor(root)
 
-        // Animated Countdown Overlay
+        // Animated Countdown Overlay (Container with isTransform = true for smooth Scene2D scaleTo)
         countdownOverlay = Table(skin).apply {
             setFillParent(true)
             background = skin.getDrawable("overlay-bg")
             isVisible = false
         }
-        countdownPulseContainer = Table(skin).apply {
+        val countdownCard = Table(skin).apply {
             background = skin.getDrawable("banner-bg")
             pad(28f, 32f, 28f, 32f)
-            isTransform = true
         }
-        countdownLabel = Label("", skin, "title").apply {
+        countdownLabel = Label("", skin, "code").apply {
             setAlignment(Align.center)
         }
-        countdownPulseContainer.add(countdownLabel).minWidth(320f)
-        countdownOverlay.add(countdownPulseContainer).pad(24f)
+        countdownContainer = Container(countdownLabel).apply {
+            isTransform = true
+            setOrigin(Align.center)
+        }
+        countdownCard.add(countdownContainer).minWidth(340f).minHeight(64f)
+        countdownOverlay.add(countdownCard).pad(24f)
         stage.addActor(countdownOverlay)
     }
 
@@ -308,8 +316,10 @@ class LobbyScreen(
             guestConfigContainer.isVisible = !isHost
 
             if (isHost) {
+                deckSelectBox.isDisabled = isCountdownRunning
                 deckSelectBox.selected = viewState.deckLabel()
                 intervalButtons.forEach { (seconds, button) ->
+                    button.isDisabled = isCountdownRunning
                     val styleName = if (seconds == state.intervalSeconds) "chip-selected" else "chip"
                     button.style = skin.get(styleName, TextButton.TextButtonStyle::class.java)
                 }
@@ -320,10 +330,10 @@ class LobbyScreen(
 
             startGameButton.isVisible = isHost
             if (isHost) {
-                val canStart = viewState.canStartGame()
+                val canStart = viewState.canStartGame() && !isCountdownRunning
                 startGameButton.isDisabled = !canStart
                 startGameButton.setText(
-                    uiText(if (canStart) "Iniciar Partida" else "Esperando jugadores (mín. 2)")
+                    uiText(if (viewState.canStartGame()) "Iniciar Partida" else "Esperando jugadores (mín. 2)")
                 )
             }
 
@@ -335,10 +345,20 @@ class LobbyScreen(
         }
     }
 
+    private fun setLobbyControlsDisabledDuringCountdown() {
+        deckSelectBox.isDisabled = true
+        intervalButtons.values.forEach { it.isDisabled = true }
+        startGameButton.isDisabled = true
+    }
+
     private fun cancelCountdownOverlay() {
-        countdownPulseContainer.clearActions()
-        countdownPulseContainer.setScale(1f)
+        countdownOverlay.clearActions()
+        countdownContainer.clearActions()
+        countdownContainer.setScale(1f)
         countdownOverlay.isVisible = false
+        isCountdownRunning = false
+        countdownCompleted = false
+        pendingBoard = null
     }
 
     private fun handleLeaveLobby() {
@@ -349,49 +369,93 @@ class LobbyScreen(
 
     override fun onRoomStateUpdated(state: RoomStateDto) {
         viewState = viewState.withUpdatedRoomState(state)
+        if (state.status == "WAITING_FOR_PLAYERS") {
+            cancelCountdownOverlay()
+        }
         renderState()
     }
 
     override fun onGameCountdown(countdown: GameCountdownDto) {
         val startSeconds = countdown.secondsRemaining.coerceAtLeast(1)
+        countdownOverlay.clearActions()
+        countdownContainer.clearActions()
+        countdownContainer.setScale(1f)
+        isCountdownRunning = true
+        countdownCompleted = false
+        setLobbyControlsDisabledDuringCountdown()
         countdownOverlay.isVisible = true
-        countdownPulseContainer.validate()
-        countdownPulseContainer.setOrigin(Align.center)
-        countdownPulseContainer.clearActions()
-        countdownPulseContainer.setScale(1f)
 
         val sequence = SequenceAction()
         for (sec in startSeconds downTo 1) {
             sequence.addAction(Actions.run {
                 countdownLabel.setText(uiText("Iniciando en $sec..."))
+                countdownContainer.pack()
+                countdownContainer.setOrigin(Align.center)
                 game.audioManager.playClick()
             })
-            sequence.addAction(Actions.scaleTo(1.15f, 1.15f, 0.14f, Interpolation.sineOut))
-            sequence.addAction(Actions.scaleTo(1f, 1f, 0.16f, Interpolation.sineIn))
+            sequence.addAction(Actions.scaleTo(1.22f, 1.22f, 0.12f, Interpolation.swingOut))
+            sequence.addAction(Actions.scaleTo(1.0f, 1.0f, 0.18f))
             sequence.addAction(Actions.delay(0.70f))
         }
         sequence.addAction(Actions.run {
-            countdownLabel.setText(uiText("¡Listos!"))
+            countdownLabel.setText(uiText("¡A jugar!"))
+            countdownContainer.pack()
+            countdownContainer.setOrigin(Align.center)
             game.audioManager.playClick()
         })
-        sequence.addAction(Actions.scaleTo(1.15f, 1.15f, 0.15f, Interpolation.swingOut))
-        sequence.addAction(Actions.scaleTo(1f, 1f, 0.15f, Interpolation.sineIn))
+        sequence.addAction(Actions.scaleTo(1.22f, 1.22f, 0.12f, Interpolation.swingOut))
+        sequence.addAction(Actions.scaleTo(1.0f, 1.0f, 0.18f))
+        sequence.addAction(Actions.run {
+            isCountdownRunning = false
+            countdownCompleted = true
+            pendingBoard?.let { board ->
+                navigateToGameScreen(board)
+            }
+        })
 
-        countdownPulseContainer.addAction(sequence)
+        countdownContainer.addAction(sequence)
     }
 
     override fun onBoardAssigned(board: BoardAssignedDto) {
-        cancelCountdownOverlay()
+        pendingBoard = board
+        when {
+            countdownCompleted -> navigateToGameScreen(board)
+            isCountdownRunning -> Unit // Wait for 3 -> 2 -> 1 -> ¡A jugar! sequence to finish
+            else -> {
+                // BOARD_ASSIGNED can arrive milliseconds before GAME_COUNTDOWN; brief guard before fallback
+                countdownOverlay.clearActions()
+                countdownOverlay.addAction(
+                    Actions.sequence(
+                        Actions.delay(0.25f),
+                        Actions.run {
+                            if (!isCountdownRunning) {
+                                pendingBoard?.let { navigateToGameScreen(it) }
+                            }
+                        }
+                    )
+                )
+            }
+        }
+    }
+
+    override fun onCardCalled(card: CardCalledDto) {
+        val board = pendingBoard ?: return
+        val gameScreen = navigateToGameScreen(board)
+        gameScreen.onCardCalled(card)
+    }
+
+    private fun navigateToGameScreen(board: BoardAssignedDto): GameScreen {
         val resolvedLocalId = viewState.localPlayer()?.playerId ?: viewState.localPlayerId
-        game.navigateTo(
-            GameScreen(
-                game = game,
-                initialRoomState = viewState.roomState,
-                localPlayerId = resolvedLocalId,
-                localPlayerName = viewState.localPlayerName,
-                boardAssigned = board
-            )
+        val gameScreen = GameScreen(
+            game = game,
+            initialRoomState = viewState.roomState,
+            localPlayerId = resolvedLocalId,
+            localPlayerName = viewState.localPlayerName,
+            boardAssigned = board
         )
+        cancelCountdownOverlay()
+        game.navigateTo(gameScreen)
+        return gameScreen
     }
 
     override fun onError(error: ErrorDto) {

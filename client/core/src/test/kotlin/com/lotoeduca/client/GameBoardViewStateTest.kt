@@ -90,4 +90,24 @@ class GameBoardViewStateTest {
         assertEquals(3, finalSummary.first { it.playerId == "p-1" }.markedCount)
         assertEquals(2, finalSummary.first { it.playerId == "p-2" }.markedCount)
     }
+
+    @Test
+    fun `should format player progress out of 16 and deck progress with remaining cards`() {
+        val state = GameBoardViewState(
+            roomCode = "A7K9M2",
+            cells = sampleCells(),
+            localPlayerId = "p-1",
+            localPlayerName = "Carlos",
+            players = samplePlayers()
+        )
+
+        assertEquals("Carlos: 7/16", state.formatPlayerProgress("Carlos", 7))
+        assertEquals("Cantadas: 0/54  |  Quedan: 54", state.formatDeckProgress())
+
+        state.onCardCalled(CardCalledDto(cardId = 10, question = "6 × 7", cardNumber = 37, totalCards = 54, timeLimitMs = 5000L))
+        assertEquals("Cantadas: 37/54  |  Quedan: 17", state.formatDeckProgress())
+
+        state.onCardCalled(CardCalledDto(cardId = 54, question = "13 × 13", cardNumber = 54, totalCards = 54, timeLimitMs = 5000L))
+        assertEquals("Cantadas: 54/54  |  Quedan: 0", state.formatDeckProgress())
+    }
 }
