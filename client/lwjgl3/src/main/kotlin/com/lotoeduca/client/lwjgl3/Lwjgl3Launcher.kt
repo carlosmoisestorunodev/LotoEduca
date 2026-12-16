@@ -23,7 +23,7 @@ fun main() {
         GLFW.glfwInitHint(GLFW.GLFW_PLATFORM, GLFW.GLFW_PLATFORM_X11)
     }
 
-    Lwjgl3Application(LotoEducaGame(), Lwjgl3ApplicationConfiguration().apply {
+    Lwjgl3Application(LotoEducaGame(cardAnnouncer = DesktopTtsAnnouncer()), Lwjgl3ApplicationConfiguration().apply {
         setTitle("LotoEduca")
         //// Vsync limits the frames per second to what your hardware can display, and helps eliminate
         //// screen tearing. This setting doesn't always work on Linux, so the line after is a safeguard.

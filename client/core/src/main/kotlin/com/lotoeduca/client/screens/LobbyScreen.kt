@@ -1,8 +1,10 @@
 package com.lotoeduca.client.screens
 
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.math.Interpolation
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.actions.Actions
+import com.badlogic.gdx.scenes.scene2d.actions.SequenceAction
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -32,6 +34,8 @@ class LobbyScreen(
 
     private var isSyncingUi = false
 
+    private lateinit var voiceToggleButton: TextButton
+    private lateinit var sfxToggleButton: TextButton
     private lateinit var roomCodeLabel: Label
     private lateinit var copyCodeButton: TextButton
     private lateinit var playersHeadingLabel: Label
@@ -49,55 +53,85 @@ class LobbyScreen(
     private lateinit var errorLabel: Label
 
     private lateinit var countdownOverlay: Table
+    private lateinit var countdownPulseContainer: Table
     private lateinit var countdownLabel: Label
 
     init {
         buildUi()
         renderState()
+        syncAudioButtons()
     }
 
     private fun buildUi() {
         val root = Table(skin).apply {
             setFillParent(true)
-            pad(24f)
+            pad(20f, 24f, 24f, 24f)
             top()
         }
+
+        // Top Audio Controls Row (Voice TTS + SFX independent toggles)
+        val audioBar = Table(skin)
+        voiceToggleButton = TextButton("", skin, "chip").apply {
+            addListener(object : ChangeListener() {
+                override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    game.cardAnnouncer.toggleVoiceMute()
+                    game.audioManager.playClick()
+                    syncAudioButtons()
+                }
+            })
+        }
+        sfxToggleButton = TextButton("", skin, "chip").apply {
+            addListener(object : ChangeListener() {
+                override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    val muted = game.audioManager.toggleSfxMute()
+                    if (!muted) {
+                        game.audioManager.playClick()
+                    }
+                    syncAudioButtons()
+                }
+            })
+        }
+        audioBar.add(Label("Sala de Espera", skin, "subtitle")).left().expandX()
+        audioBar.add(voiceToggleButton).height(34f).padRight(8f)
+        audioBar.add(sfxToggleButton).height(34f)
+        root.add(audioBar).growX().padBottom(12f).row()
 
         // Room Code Card
         val codeCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
-            pad(18f)
+            pad(16f)
         }
-        val codeCaption = Label("CÓDIGO DE SALA", skin, "muted").apply {
+        val codeCaption = Label(uiText("CÓDIGO DE SALA"), skin, "muted").apply {
             setAlignment(Align.center)
         }
         roomCodeLabel = Label(viewState.roomState.roomCode, skin, "code").apply {
             setAlignment(Align.center)
         }
-        copyCodeButton = TextButton("Copiar Código", skin, "chip").apply {
+        copyCodeButton = TextButton(uiText("Copiar Código"), skin, "chip").apply {
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    game.audioManager.playClick()
                     Gdx.app.clipboard.contents = viewState.roomState.roomCode
-                    copyCodeButton.setText("¡Copiado!")
+                    copyCodeButton.setText(uiText("¡Copiado!"))
                     copyCodeButton.clearActions()
                     copyCodeButton.addAction(
                         Actions.sequence(
                             Actions.delay(1.8f),
-                            Actions.run { copyCodeButton.setText("Copiar Código") }
+                            Actions.run { copyCodeButton.setText(uiText("Copiar Código")) }
                         )
                     )
                 }
             })
         }
         codeCard.add(codeCaption).growX().row()
-        codeCard.add(roomCodeLabel).growX().padTop(6f).padBottom(10f).row()
+        codeCard.add(roomCodeLabel).growX().padTop(4f).padBottom(8f).row()
         codeCard.add(copyCodeButton).width(200f).height(40f).row()
-        root.add(codeCard).growX().padBottom(16f).row()
+        root.add(codeCard).growX().padBottom(14f).row()
 
         // Players Card
         val playersCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
-            pad(18f)
+            pad(16f)
         }
         playersHeadingLabel = Label(viewState.playerCountLabel(), skin, "subtitle")
         playersListTable = Table(skin).apply {
@@ -105,15 +139,15 @@ class LobbyScreen(
         }
         playersCard.add(playersHeadingLabel).left().padBottom(10f).row()
         playersCard.add(playersListTable).growX().row()
-        root.add(playersCard).growX().padBottom(16f).row()
+        root.add(playersCard).growX().padBottom(14f).row()
 
         // Configuration Card
         val configCard = Table(skin).apply {
             background = skin.getDrawable("card-bg")
-            pad(18f)
+            pad(16f)
         }
-        val configHeading = Label("Configuración de Partida", skin, "subtitle")
-        configCard.add(configHeading).left().padBottom(12f).row()
+        val configHeading = Label(uiText("Configuración de Partida"), skin, "subtitle")
+        configCard.add(configHeading).left().padBottom(10f).row()
 
         // Host editable controls
         hostConfigContainer = Table(skin)
@@ -127,6 +161,7 @@ class LobbyScreen(
                     if (isSyncingUi || !viewState.isLocalPlayerHost()) return
                     val selectedDeckId = LobbyViewState.deckIdForLabel(selected) ?: return
                     if (selectedDeckId != viewState.roomState.deckId) {
+                        game.audioManager.playClick()
                         clearError()
                         game.socketClient.updateConfig(
                             roomCode = viewState.roomState.roomCode,
@@ -145,6 +180,7 @@ class LobbyScreen(
                     override fun changed(event: ChangeEvent?, actor: Actor?) {
                         if (isSyncingUi || !viewState.isLocalPlayerHost()) return
                         if (seconds != viewState.roomState.intervalSeconds) {
+                            game.audioManager.playClick()
                             clearError()
                             game.socketClient.updateConfig(
                                 roomCode = viewState.roomState.roomCode,
@@ -159,8 +195,8 @@ class LobbyScreen(
             intervalRow.add(btn).expandX().fillX().height(44f).padRight(8f)
         }
 
-        hostConfigContainer.add(Label("Temática", skin, "muted")).left().padBottom(6f).row()
-        hostConfigContainer.add(deckSelectBox).growX().height(48f).padBottom(14f).row()
+        hostConfigContainer.add(Label(uiText("Temática"), skin, "muted")).left().padBottom(6f).row()
+        hostConfigContainer.add(deckSelectBox).growX().height(48f).padBottom(12f).row()
         hostConfigContainer.add(Label("Ritmo de canto", skin, "muted")).left().padBottom(6f).row()
         hostConfigContainer.add(intervalRow).growX().row()
 
@@ -168,27 +204,28 @@ class LobbyScreen(
         guestConfigContainer = Table(skin)
         guestDeckValueLabel = Label("", skin, "default")
         guestIntervalValueLabel = Label("", skin, "default")
-        guestConfigContainer.add(Label("Temática:", skin, "muted")).left().padRight(8f)
+        guestConfigContainer.add(Label(uiText("Temática:"), skin, "muted")).left().padRight(8f)
         guestConfigContainer.add(guestDeckValueLabel).left().expandX().row()
         guestConfigContainer.add(Label("Ritmo de canto:", skin, "muted")).left().padTop(8f).padRight(8f)
         guestConfigContainer.add(guestIntervalValueLabel).left().padTop(8f).expandX().row()
 
         configCard.add(hostConfigContainer).growX().row()
         configCard.add(guestConfigContainer).growX().row()
-        root.add(configCard).growX().padBottom(16f).row()
+        root.add(configCard).growX().padBottom(14f).row()
 
         // Error feedback
         errorLabel = Label("", skin, "error").apply {
             wrap = true
             setAlignment(Align.center)
         }
-        root.add(errorLabel).growX().padBottom(12f).row()
+        root.add(errorLabel).growX().padBottom(10f).row()
 
         // Action Buttons
-        startGameButton = TextButton("Iniciar Partida", skin, "secondary").apply {
+        startGameButton = TextButton("Iniciar Partida", skin, "primary").apply {
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
                     if (!viewState.canStartGame()) return
+                    game.audioManager.playClick()
                     clearError()
                     game.socketClient.startGame(viewState.roomState.roomCode)
                 }
@@ -197,27 +234,50 @@ class LobbyScreen(
         leaveButton = TextButton("Salir", skin, "danger").apply {
             addListener(object : ChangeListener() {
                 override fun changed(event: ChangeEvent?, actor: Actor?) {
+                    game.audioManager.playClick()
                     handleLeaveLobby()
                 }
             })
         }
 
-        root.add(startGameButton).growX().height(56f).padBottom(12f).row()
-        root.add(leaveButton).growX().height(48f).row()
+        root.add(startGameButton).growX().height(56f).padBottom(10f).row()
+        root.add(leaveButton).growX().height(46f).row()
 
         stage.addActor(root)
 
-        // Countdown Overlay (ready for LOT-11 GameScreen transition)
+        // Animated Countdown Overlay
         countdownOverlay = Table(skin).apply {
             setFillParent(true)
             background = skin.getDrawable("overlay-bg")
             isVisible = false
         }
+        countdownPulseContainer = Table(skin).apply {
+            background = skin.getDrawable("banner-bg")
+            pad(28f, 32f, 28f, 32f)
+            isTransform = true
+        }
         countdownLabel = Label("", skin, "title").apply {
             setAlignment(Align.center)
         }
-        countdownOverlay.add(countdownLabel).growX().pad(24f)
+        countdownPulseContainer.add(countdownLabel).minWidth(320f)
+        countdownOverlay.add(countdownPulseContainer).pad(24f)
         stage.addActor(countdownOverlay)
+    }
+
+    private fun syncAudioButtons() {
+        val voiceOn = !game.cardAnnouncer.isVoiceMuted
+        voiceToggleButton.setText(if (voiceOn) "Voz: ON" else "Voz: OFF")
+        voiceToggleButton.style = skin.get(
+            if (voiceOn) "chip-selected" else "chip",
+            TextButton.TextButtonStyle::class.java
+        )
+
+        val sfxOn = !game.audioManager.isSfxMuted
+        sfxToggleButton.setText(if (sfxOn) "SFX: ON" else "SFX: OFF")
+        sfxToggleButton.style = skin.get(
+            if (sfxOn) "chip-selected" else "chip",
+            TextButton.TextButtonStyle::class.java
+        )
     }
 
     private fun renderState() {
@@ -227,7 +287,6 @@ class LobbyScreen(
             roomCodeLabel.setText(state.roomCode)
             playersHeadingLabel.setText(viewState.playerCountLabel())
 
-            // Rebuild player rows
             playersListTable.clearChildren()
             val localPlayer = viewState.localPlayer()
             for (player in state.players) {
@@ -236,10 +295,10 @@ class LobbyScreen(
                     pad(10f, 14f, 10f, 14f)
                 }
                 val isLocal = localPlayer?.playerId == player.playerId
-                val displayName = if (isLocal) "${player.name} (Tú)" else player.name
+                val displayName = uiText(if (isLocal) "${player.name} (Tú)" else player.name)
                 row.add(Label(displayName, skin, "default")).left().expandX()
                 if (player.isHost) {
-                    row.add(Label("[Anfitrión]", skin, "host-badge")).right()
+                    row.add(Label(uiText("[Anfitrión]"), skin, "host-badge")).right()
                 }
                 playersListTable.add(row).growX().padBottom(8f).row()
             }
@@ -255,26 +314,31 @@ class LobbyScreen(
                     button.style = skin.get(styleName, TextButton.TextButtonStyle::class.java)
                 }
             } else {
-                guestDeckValueLabel.setText(viewState.deckLabel())
+                guestDeckValueLabel.setText(uiText(viewState.deckLabel()))
                 guestIntervalValueLabel.setText("${state.intervalSeconds} segundos")
             }
 
-            // Start button: visible only for host, enabled only when >= 2 players
             startGameButton.isVisible = isHost
             if (isHost) {
                 val canStart = viewState.canStartGame()
                 startGameButton.isDisabled = !canStart
                 startGameButton.setText(
-                    if (canStart) "Iniciar Partida" else "Esperando jugadores (mín. 2)"
+                    uiText(if (canStart) "Iniciar Partida" else "Esperando jugadores (mín. 2)")
                 )
             }
 
             if (state.status == "WAITING_FOR_PLAYERS") {
-                countdownOverlay.isVisible = false
+                cancelCountdownOverlay()
             }
         } finally {
             isSyncingUi = false
         }
+    }
+
+    private fun cancelCountdownOverlay() {
+        countdownPulseContainer.clearActions()
+        countdownPulseContainer.setScale(1f)
+        countdownOverlay.isVisible = false
     }
 
     private fun handleLeaveLobby() {
@@ -289,11 +353,35 @@ class LobbyScreen(
     }
 
     override fun onGameCountdown(countdown: GameCountdownDto) {
-        countdownLabel.setText("Iniciando en ${countdown.secondsRemaining}...")
+        val startSeconds = countdown.secondsRemaining.coerceAtLeast(1)
         countdownOverlay.isVisible = true
+        countdownPulseContainer.validate()
+        countdownPulseContainer.setOrigin(Align.center)
+        countdownPulseContainer.clearActions()
+        countdownPulseContainer.setScale(1f)
+
+        val sequence = SequenceAction()
+        for (sec in startSeconds downTo 1) {
+            sequence.addAction(Actions.run {
+                countdownLabel.setText(uiText("Iniciando en $sec..."))
+                game.audioManager.playClick()
+            })
+            sequence.addAction(Actions.scaleTo(1.15f, 1.15f, 0.14f, Interpolation.sineOut))
+            sequence.addAction(Actions.scaleTo(1f, 1f, 0.16f, Interpolation.sineIn))
+            sequence.addAction(Actions.delay(0.70f))
+        }
+        sequence.addAction(Actions.run {
+            countdownLabel.setText(uiText("¡Listos!"))
+            game.audioManager.playClick()
+        })
+        sequence.addAction(Actions.scaleTo(1.15f, 1.15f, 0.15f, Interpolation.swingOut))
+        sequence.addAction(Actions.scaleTo(1f, 1f, 0.15f, Interpolation.sineIn))
+
+        countdownPulseContainer.addAction(sequence)
     }
 
     override fun onBoardAssigned(board: BoardAssignedDto) {
+        cancelCountdownOverlay()
         val resolvedLocalId = viewState.localPlayer()?.playerId ?: viewState.localPlayerId
         game.navigateTo(
             GameScreen(
@@ -307,11 +395,21 @@ class LobbyScreen(
     }
 
     override fun onError(error: ErrorDto) {
-        errorLabel.setText(error.message.ifBlank { "Error: ${error.code}" })
+        errorLabel.setText(uiText(error.message.ifBlank { "Error: ${error.code}" }))
     }
 
     override fun onDisconnected(reason: String) {
+        cancelCountdownOverlay()
         game.navigateTo(HomeScreen(game, initialPlayerName = viewState.localPlayerName))
+    }
+
+    override fun hide() {
+        cancelCountdownOverlay()
+    }
+
+    override fun dispose() {
+        cancelCountdownOverlay()
+        super.dispose()
     }
 
     private fun clearError() {

@@ -10,7 +10,7 @@ import com.lotoeduca.client.LotoEducaGame
 class AndroidLauncher : AndroidApplication() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initialize(LotoEducaGame(), AndroidApplicationConfiguration().apply {
+        initialize(LotoEducaGame(cardAnnouncer = AndroidTtsAnnouncer(this)), AndroidApplicationConfiguration().apply {
             // Configure your application here.
             useImmersiveMode = true // Recommended, but not required.
         })
