@@ -24,6 +24,9 @@ class UiSkinFactory : Disposable {
     private val managedTextures = mutableListOf<Texture>()
     private val managedFonts = mutableListOf<BitmapFont>()
 
+    var supportsExtendedGlyphs: Boolean = false
+        private set
+
     val skin: Skin = buildSkin()
 
     private fun buildSkin(): Skin {
@@ -167,10 +170,11 @@ class UiSkinFactory : Disposable {
                 try {
                     val parameter = FreeTypeFontGenerator.FreeTypeFontParameter().apply {
                         this.size = size
-                        characters = FreeTypeFontGenerator.DEFAULT_CHARS + "áéíóúÁÉÍÓÚñÑ¿¡×"
+                        characters = FreeTypeFontGenerator.DEFAULT_CHARS + "×÷¿¡áéíóúÁÉÍÓÚñÑüÜ"
                         minFilter = Texture.TextureFilter.Linear
                         magFilter = Texture.TextureFilter.Linear
                     }
+                    supportsExtendedGlyphs = true
                     return generator.generateFont(parameter).also { managedFonts.add(it) }
                 } finally {
                     generator.dispose()

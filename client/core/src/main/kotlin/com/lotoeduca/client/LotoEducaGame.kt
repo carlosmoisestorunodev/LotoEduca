@@ -20,6 +20,9 @@ class LotoEducaGame(
     val uiSkin: Skin
         get() = skinFactory.skin
 
+    val supportsExtendedGlyphs: Boolean
+        get() = skinFactory.supportsExtendedGlyphs
+
     lateinit var socketClient: LotoEducaSocketClient
         private set
 

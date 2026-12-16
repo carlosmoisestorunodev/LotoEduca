@@ -63,13 +63,13 @@ class ResultScreen(
             else -> ""
         }
 
-        val titleLabel = Label(outcomeTitle, skin, if (isLocalWinner) "code" else "title").apply {
+        val titleLabel = Label(uiText(outcomeTitle), skin, if (isLocalWinner) "code" else "title").apply {
             wrap = true
             setAlignment(Align.center)
         }
         headerCard.add(titleLabel).growX().padBottom(10f).row()
         if (outcomeSubtitle.isNotBlank()) {
-            val subtitleLabel = Label(outcomeSubtitle, skin, if (isLocalWinner) "success" else "muted").apply {
+            val subtitleLabel = Label(uiText(outcomeSubtitle), skin, if (isLocalWinner) "success" else "muted").apply {
                 wrap = true
                 setAlignment(Align.center)
             }
@@ -105,22 +105,34 @@ class ResultScreen(
                 pad(10f, 14f, 10f, 14f)
             }
             val isLocal = record.playerId == localPlayerId
-            val displayName = if (isLocal) "${record.playerName} (Tú)" else record.playerName
-            val outcomeLabel = when (record.outcome) {
-                "WINNER" -> "Ganador"
-                "ABANDONED" -> "Abandonó - Derrota"
-                else -> "Completado"
-            }
+            val displayName = uiText(if (isLocal) "${record.playerName} (Tú)" else record.playerName)
+            val outcomeLabel = uiText(
+                when (record.outcome) {
+                    "WINNER" -> "Ganador"
+                    "ABANDONED" -> "Abandonó"
+                    else -> "Completado"
+                }
+            )
             val outcomeStyle = when (record.outcome) {
                 "WINNER" -> "host-badge"
                 "ABANDONED" -> "error"
                 else -> "muted"
             }
 
-            row.add(Label(displayName, skin, if (record.outcome == "WINNER") "host-badge" else "default"))
-                .left().expandX()
-            row.add(Label("${record.markedCount}/4", skin, "muted")).padRight(10f)
-            row.add(Label(outcomeLabel, skin, outcomeStyle)).right()
+            val nameLabel = Label(displayName, skin, if (record.outcome == "WINNER") "host-badge" else "default").apply {
+                setEllipsis(true)
+                setAlignment(Align.left)
+            }
+            val countLabel = Label("${record.markedCount} celdas", skin, "muted").apply {
+                setAlignment(Align.right)
+            }
+            val statusLabel = Label(outcomeLabel, skin, outcomeStyle).apply {
+                setAlignment(Align.right)
+            }
+
+            row.add(nameLabel).expandX().fillX().left().minWidth(0f).padRight(10f)
+            row.add(countLabel).width(92f).right().padRight(12f)
+            row.add(statusLabel).width(108f).right()
             summaryCard.add(row).growX().padBottom(8f).row()
         }
 

@@ -96,7 +96,7 @@ class GameScreen(
         val bannerCaption = Label("CARTA CANTADA", skin, "muted").apply {
             setAlignment(Align.center)
         }
-        questionLabel = Label("¡Prepárate! Iniciando...", skin, "title").apply {
+        questionLabel = Label(uiText("¡Prepárate! Iniciando..."), skin, "title").apply {
             wrap = true
             setAlignment(Align.center)
         }
@@ -122,7 +122,7 @@ class GameScreen(
             for (colIdx in 0 until 4) {
                 val cellIndex = rowIdx * 4 + colIdx
                 val cell = sortedCells.getOrNull(cellIndex)
-                val answerText = cell?.answer ?: ""
+                val answerText = uiText(cell?.answer ?: "")
 
                 val cellButton = TextButton(answerText, skin, "cell").apply {
                     label.wrap = true
@@ -168,7 +168,7 @@ class GameScreen(
     override fun onCardCalled(card: CardCalledDto) {
         boardState.onCardCalled(card)
         deckCounterLabel.setText(boardState.deckCounterLabel())
-        questionLabel.setText(card.question)
+        questionLabel.setText(uiText(card.question))
 
         questionBannerTable.validate()
         questionBannerTable.setOrigin(Align.center)
@@ -236,11 +236,11 @@ class GameScreen(
         }
 
         val bannerText = when (result.reason) {
-            "WINNER_FOUND" -> "¡Lotería! Ganó ${result.winnerName ?: "un jugador"}"
-            "OPPONENT_ABANDONED" -> "¡Victoria por abandono! Ganó ${result.winnerName ?: "un jugador"}"
-            "DECK_EXHAUSTED" -> "Mazo agotado — Empate"
-            "INSUFFICIENT_PLAYERS" -> "Partida finalizada"
-            else -> "Fin de la partida"
+            "WINNER_FOUND" -> uiText("¡Lotería! Ganó ${result.winnerName ?: "un jugador"}")
+            "OPPONENT_ABANDONED" -> uiText("¡Victoria por abandono! Ganó ${result.winnerName ?: "un jugador"}")
+            "DECK_EXHAUSTED" -> uiText("Mazo agotado — Empate")
+            "INSUFFICIENT_PLAYERS" -> uiText("Partida finalizada")
+            else -> uiText("Fin de la partida")
         }
         questionLabel.setText(bannerText)
 

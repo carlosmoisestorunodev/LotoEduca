@@ -16,6 +16,7 @@ import com.lotoeduca.client.model.GameOverDto
 import com.lotoeduca.client.model.RoomStateDto
 import com.lotoeduca.client.network.GameEventListener
 import com.lotoeduca.client.ui.UiSkinFactory
+import com.lotoeduca.client.ui.UiTextSanitizer
 
 abstract class BaseScreen(
     protected val game: LotoEducaGame
@@ -23,6 +24,9 @@ abstract class BaseScreen(
 
     protected val skin: Skin = game.uiSkin
     protected val stage: Stage = Stage(ExtendViewport(VIRTUAL_WIDTH, VIRTUAL_HEIGHT))
+
+    protected fun uiText(raw: String): String =
+        UiTextSanitizer.sanitize(raw, game.supportsExtendedGlyphs)
 
     override fun show() {
         Gdx.input.inputProcessor = stage
